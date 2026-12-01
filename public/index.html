@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Autonomous AI Website Testing &amp; Flow Recorder</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#09121f;color:#eaf1f8;font:15px Inter,Segoe UI,Arial,sans-serif}
+main{max-width:1060px;margin:34px auto;padding:0 18px}
+.card{background:#121e2e;border:1px solid #2a3d54;border-radius:16px;padding:24px;margin-bottom:20px}
+h1{font-size:28px;margin:0 0 7px}
+h2{font-size:19px;margin:0 0 12px}
+.sub,.muted{color:#9db0c4}
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.state{font-size:13px;border:1px solid #34516a;border-radius:20px;padding:7px 11px}
+label{display:block;margin:16px 0 8px;font-weight:650}
+input,select{width:100%;background:#0a1524;color:#eaf1f8;border:1px solid #354b63;border-radius:9px;padding:12px;font:inherit}
+button{border:0;border-radius:9px;padding:13px 18px;font-weight:700;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.settings{margin-top:18px;border:1px solid #30465d;border-radius:11px;background:#0b1727;padding:16px}
+.settings summary{cursor:pointer;font-weight:700}
+.settingsgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.settings label{margin:13px 0 6px;font-size:13px}
+.settings .actions{margin-top:14px}
+.hint{font-size:12px;color:#9db0c4}
+.primary{background:#70d6cf;color:#06181b}
+.autotest{background:#90b8ff;color:#061326}
+.secondary{background:#263d53;color:#eaf1f8}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center}
+.status{background:#0b1727;border:1px solid #2a3d54;border-radius:10px;padding:15px;margin-top:18px;line-height:1.6}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0}
+.step{background:#0b1727;border:1px solid #293d54;border-radius:10px;padding:13px}
+.step b{display:block;margin-bottom:5px}
+.step span{font-size:13px;color:#9db0c4}
+.note{font-size:13px;color:#9db0c4;line-height:1.6}
+.urlrow{display:grid;grid-template-columns:1fr 160px;gap:12px;align-items:end}
+.livegrid{display:grid;grid-template-columns:1fr 300px;gap:16px;align-items:start}
+.livebox{background:#0b1727;border:1px solid #293d54;border-radius:10px;padding:14px;font-size:13px;line-height:1.7}
+.livebox img{width:100%;border-radius:8px;border:1px solid #344b63;margin-top:8px}
+.report-item{background:#0b1727;border:1px solid #293d54;border-radius:10px;padding:12px 15px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+a{color:#83e5dc}
+@media(max-width:760px){.steps,.settingsgrid,.urlrow,.livegrid{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<main>
+<section class="card">
+  <div class="top">
+    <div>
+      <h1>Autonomous AI Website Testing &amp; Flow Recorder</h1>
+      <p class="sub">Classify websites, crawl sitemaps, scan BOM/DOM/WPT &amp; API-vs-UI parity, track persistent issues, and compare historical runs.</p>
+    </div>
+    <span id="health" class="state">Checking services…</span>
+  </div>
+
+  <div class="steps">
+    <div class="step"><b>1. Record &amp; Replay</b><span>Demonstrate any flow in Firefox; non-sensitive inputs are captured and replayed with smart fallback locators.</span></div>
+    <div class="step"><b>2. Classify &amp; Crawl</b><span>Autotest classifies the website category and discovers header, footer, sidebar, tab, and route sitemaps.</span></div>
+    <div class="step"><b>3. Scan &amp; Test</b><span>Viewport-by-viewport BOM/DOM/WPT scan, category-specific LLM test data, retries, and API word/image parity.</span></div>
+    <div class="step"><b>4. History &amp; Regression</b><span>Tracks persistent ISSUE-001 IDs (new/resolved/reappeared) and compares every run against baseline.</span></div>
+  </div>
+
+  <details class="settings" id="llmSettings">
+    <summary>LLM settings · Configure provider, model and endpoint</summary>
+    <div class="settingsgrid">
+      <div><label for="provider">Provider</label><select id="provider"><option value="ollama">Ollama (local)</option><option value="openai-compatible">Custom / OpenAI-compatible API</option></select></div>
+      <div><label for="model">Model name</label><input id="model" placeholder="Ollama tag or gateway model ID; use auto for auto-routing"></div>
+      <div><label for="baseUrl">Base URL</label><input id="baseUrl" placeholder="http://127.0.0.1:11434 or http://127.0.0.1:31415/v1"></div>
+      <div><label for="apiKey">API key (optional for local services)</label><input id="apiKey" type="password" autocomplete="off" placeholder="Leave blank to keep saved key"></div>
+      <div><label for="timeoutMs">Request timeout (ms)</label><input id="timeoutMs" type="number" min="10000" max="300000" value="120000"></div>
+      <div><label for="maxTokens">Max output tokens</label><input id="maxTokens" type="number" min="256" max="8192" value="1600"></div>
+    </div>
+    <p class="hint">Supports Ollama and OpenAI-compatible /chat/completions endpoints. API key is stored locally in llm-config.json.</p>
+    <div class="actions"><button id="saveLLM" class="secondary">Save LLM settings</button><span id="llmSaveStatus" class="hint"></span></div>
+  </details>
+
+  <div class="urlrow">
+    <div><label for="url">Starting website URL</label><input id="url" type="url" value="https://example.com" placeholder="https://your-website.com"></div>
+    <div><label for="maxTabs">Max pages / tabs</label><input id="maxTabs" type="number" min="1" max="25" value="10"></div>
+  </div>
+
+  <div class="actions">
+    <button id="start" class="primary">Start recording my behaviour</button>
+    <button id="stop" class="secondary" disabled>Stop, create test case &amp; auto-run</button>
+    <button id="autotest" class="autotest">Start Autonomous Autotest</button>
+  </div>
+
+  <div id="status" class="status" aria-live="polite">Ready. Choose Record &amp; Replay or Autonomous Autotest.</div>
+</section>
+
+<section id="livePanel" class="card" style="display:none">
+  <h2>Live Exploration &amp; Testing Activity</h2>
+  <div class="livegrid">
+    <div class="livebox" id="liveDetails">Waiting for telemetry…</div>
+    <div class="livebox">
+      <b>Latest Capture</b>
+      <div id="liveShot"><span class="muted">No screenshot yet</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="top">
+    <h2>Website History &amp; Reports</h2>
+    <select id="siteFilter" style="width:auto;min-width:240px"><option value="">All tested websites</option></select>
+  </div>
+  <div id="reportsList" class="muted" style="margin-top:10px">Loading history…</div>
+</section>
+</main>
+
+<script>
+const $=s=>document.querySelector(s);
+let poll=null;
+let historyCache={websites:[],executions:[]};
+
+function setBusy(isBusy, isRecording=false){
+  $('#start').disabled=isBusy;
+  $('#autotest').disabled=isBusy;
+  $('#stop').disabled=!isRecording;
+}
+
+function renderReports(){
+  const filter=$('#siteFilter').value;
+  const execs=(historyCache.executions||[]).filter(e=>!filter||e.websiteId===filter);
+  if(!execs.length){
+    $('#reportsList').innerHTML='<p class="muted">No autonomous test executions recorded yet.</p>';
+    return;
+  }
+  $('#reportsList').innerHTML=execs.map(e=>`<div class="report-item">
+    <div>
+      <b>[Pass #${e.passNumber||1} · ${e.category||'Website'}] ${e.startUrl}</b><br>
+      <small class="muted">Run ${e.runId} · Status: <b>${e.status}</b> · Pages: ${e.pagesTested}/${e.pagesDiscovered} · Tests: ${e.passed} passed / ${e.failed} failed · New issues: ${e.newIssuesCount||0} · Resolved: ${e.resolvedIssuesCount||0}</small>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center">
+      <button class="secondary" style="padding:7px 12px;font-size:13px" onclick="retestRun('${e.runId}',this)">▶ Re-run</button>
+      <a href="/${e.reportPath}" target="_blank" rel="noopener">Open Report →</a>
+    </div>
+  </div>`).join('');
+}
+
+async function retestRun(runId, btn){
+  btn.disabled=true;btn.textContent='Replaying…';
+  setBusy(true,false);
+  $('#status').textContent=`Replaying saved JSON automation script for ${runId}…`;
+  poll=setInterval(refresh,1200);
+  try{
+    const r=await fetch(`/api/reports/${encodeURIComponent(runId)}/retest`,{method:'POST'});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'Retest failed');
+    $('#status').innerHTML=`<b>Pass #${d.passNumber} Finished (${d.status})</b><br><a href="${d.reportUrl}" target="_blank" rel="noopener">Open Pass #${d.passNumber} Report →</a>`;
+    loadHistory();
+  }catch(e){$('#status').textContent='Retest error: '+e.message;}
+  finally{setBusy(false,false);clearInterval(poll);poll=null;}
+}
+
+async function loadHistory(){
+  try{
+    const d=await(await fetch('/api/history')).json();
+    historyCache=d;
+    const sel=$('#siteFilter');
+    const cur=sel.value;
+    sel.innerHTML='<option value="">All tested websites</option>'+(d.websites||[]).map(w=>`<option value="${w.websiteId}">${w.name||w.websiteId} (${w.category})</option>`).join('');
+    sel.value=cur;
+    renderReports();
+  }catch{$('#reportsList').textContent='Could not load history.';}
+}
+$('#siteFilter').onchange=renderReports;
+
+async function refresh(){
+  try{
+    const d=await(await fetch('/api/session/status')).json();
+    if(d.phase==='idle')return;
+    if(d.mode==='autotest'&&d.liveProgress){
+      $('#livePanel').style.display='block';
+      const lp=d.liveProgress;
+      $('#liveDetails').innerHTML=`<b>Category:</b> ${d.classification?.category||'Detecting…'}<br><b>Current Page:</b> ${lp.currentPage||'—'}<br><b>Current Section:</b> ${lp.currentSection||'—'}<br><b>Current Action:</b> ${lp.currentAction||'—'}<br><b>Current Element:</b> ${lp.currentElement||'—'}<br><b>Latest API:</b> ${lp.currentApi||'—'}<br><b>Progress:</b> ${lp.pagesCompleted}/${lp.pagesDiscovered} pages · ${lp.passed} passed / ${lp.failed} failed`;
+      if(lp.latestScreenshot)$('#liveShot').innerHTML=`<img src="${lp.latestScreenshot}" alt="Live capture">`;
+    }
+    if(d.phase==='recording'){
+      $('#status').textContent=`Recording your browser behaviour… Captured events: ${d.eventCount}. Use the separate Firefox window; return here and click Stop when finished.`;
+      setBusy(true,true);
+    }else if(['processing','replaying','analyzing','autotesting'].includes(d.phase)){
+      const extra=d.mode==='autotest'?`Pages tested: ${d.tabCount}`:`User events: ${d.eventCount}; replay actions: ${d.replayCount}`;
+      $('#status').textContent=`${d.status||d.phase}… ${extra}. Keep this dashboard open.`;
+      setBusy(true,false);
+    }else if(d.phase==='complete'){
+      const summary=d.mode==='autotest'?`Pages tested: ${d.tabCount}`:`Recorded user events: ${d.eventCount}<br>Automatic replay interactions: ${d.replayCount}`;
+      $('#status').innerHTML=`<b>Finished: ${d.status}</b><br>${summary}<br><a href="${d.reportUrl}" target="_blank" rel="noopener">Open full HTML report</a>`;
+      setBusy(false,false);
+      clearInterval(poll);poll=null;
+      loadHistory();
+    }else if(d.phase==='failed'){
+      $('#status').textContent=`Failed: ${d.error||'See server console.'}`;
+      setBusy(false,false);
+      clearInterval(poll);poll=null;
+    }
+  }catch{}
+}
+
+fetch('/api/health').then(r=>r.json()).then(d=>{
+  $('#health').textContent=`Port ${d.port} · ${d.llmConnected?'LLM connected':'LLM offline'} · ${d.provider} / ${d.model}`;
+}).catch(()=>$('#health').textContent='Server unavailable');
+
+async function loadLLMSettings(){
+  try{
+    const d=await(await fetch('/api/llm/config')).json();
+    $('#provider').value=d.provider;$('#baseUrl').value=d.baseUrl;$('#model').value=d.model;
+    $('#apiKey').value='';$('#apiKey').placeholder=d.apiKeyConfigured?'Saved key present — leave blank to keep':'Enter API key (optional)';
+    $('#timeoutMs').value=d.timeoutMs;$('#maxTokens').value=d.maxTokens;
+  }catch{}
+}
+loadLLMSettings();
+loadHistory();
+
+$('#provider').onchange=()=>{
+  if($('#provider').value==='ollama'){
+    if(!$('#baseUrl').value.includes('11434'))$('#baseUrl').value='http://127.0.0.1:11434';
+    if(!$('#model').value||$('#model').value==='auto')$('#model').value='qwen2.5:3b';
+  }else{
+    if($('#baseUrl').value.includes('11434'))$('#baseUrl').value='http://127.0.0.1:31415/v1';
+    if(!$('#model').value||$('#model').value==='qwen2.5:3b')$('#model').value='auto';
+  }
+};
+
+$('#saveLLM').onclick=async()=>{
+  const b={provider:$('#provider').value,baseUrl:$('#baseUrl').value.trim(),model:$('#model').value.trim(),apiKey:$('#apiKey').value,timeoutMs:$('#timeoutMs').value,maxTokens:$('#maxTokens').value};
+  try{
+    const r=await fetch('/api/llm/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});
+    const d=await r.json();if(!r.ok)throw new Error(d.error||'Save failed');
+    $('#llmSaveStatus').textContent=`Saved · ${d.provider} / ${d.model}`;
+    $('#apiKey').value='';$('#apiKey').placeholder=d.apiKeyConfigured?'Saved key present — leave blank to keep':'Enter API key (optional)';
+    const h=await(await fetch('/api/health')).json();
+    $('#health').textContent=`Port ${h.port} · ${h.llmConnected?'LLM connected':'LLM offline'} · ${h.provider} / ${h.model}`;
+  }catch(e){$('#llmSaveStatus').textContent='Error: '+e.message;}
+};
+
+$('#start').onclick=async()=>{
+  const url=$('#url').value.trim();if(!url){$('#status').textContent='Enter a starting website URL.';return;}
+  setBusy(true,false);$('#status').textContent='Launching a separate Firefox recording window…';
+  try{
+    const r=await fetch('/api/record/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error);
+    setBusy(true,true);
+    $('#status').textContent='Recording started. Interact with the Firefox window; return here and click Stop when finished.';
+    poll=setInterval(refresh,1200);
+  }catch(e){$('#status').textContent='Could not start recording: '+e.message;setBusy(false,false);}
+};
+
+$('#stop').onclick=async()=>{
+  if(!confirm('Stop the demonstration, generate a test case from your behaviour, and automatically replay it?'))return;
+  $('#stop').disabled=true;$('#status').textContent='Saving the demonstration, generating a test case and preparing automatic replay…';
+  try{
+    const r=await fetch('/api/record/stop',{method:'POST'});
+    const d=await r.json();if(!r.ok)throw new Error(d.error);
+    $('#status').textContent=d.message;
+    if(!poll)poll=setInterval(refresh,1200);
+  }catch(e){$('#status').textContent='Could not stop recording: '+e.message;$('#stop').disabled=false;}
+};
+
+$('#autotest').onclick=async()=>{
+  const url=$('#url').value.trim();const maxTabs=Number($('#maxTabs').value||10);
+  if(!url){$('#status').textContent='Enter a starting website URL.';return;}
+  setBusy(true,false);$('#status').textContent='Starting Autonomous Autotest in Firefox…';
+  try{
+    const r=await fetch('/api/autotest/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,maxTabs})});
+    const d=await r.json();if(!r.ok)throw new Error(d.error);
+    $('#status').textContent=d.message;
+    poll=setInterval(refresh,1200);
+  }catch(e){$('#status').textContent='Could not start Autonomous Autotest: '+e.message;setBusy(false,false);}
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Secrets and configuration
+.env
+.env.*
+!.env.example
+credentials.json
+secrets.json
+llm-config.json
+*.pem
+*.key
+
+# Browser profiles and authentication
+browser-profiles/
+browser-data/
+playwright/.auth/
+storage-state.json
+
+# Generated files
+reports/
+test-results/
+playwright-report/
+screenshots/
+recordings/
+videos/
+
+# Runtime data
+tasks.json
+session.json
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs and cache
+*.log
+logs/
+.cache/
+tmp/
+temp/
+
+# Build files
+dist/
+build/
+
+# Git backups
+.git-backup-outer/
