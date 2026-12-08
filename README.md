@@ -1,4 +1,38 @@
-# AutoTest Next — experimental upgrade
+<p align="center"><img src="assets/logo.svg" width="112" alt="AutoTest logo"></p>
+<h1 align="center">AutoTest</h1>
+<p align="center"><strong>Playwright-powered QA automation and evidence reporting</strong></p>
+<p align="center"><a href="https://github.com/ns-matrix/AutoTest">Source</a> · <a href="https://github.com/ns-matrix/AutoTest/issues">Issues</a> · <a href="https://github.com/ns-matrix/AutoTest/actions">Actions</a></p>
+
+## Overview
+
+Experimental local website testing workspace using Python, FastAPI and Playwright, with optional OpenAI-compatible model integration.
+
+## Architecture
+
+```text
+Browser dashboard → FastAPI → Playwright → Authorized target
+                         ├─ Evidence and reports
+                         └─ Optional LLM gateway
+```
+
+## Getting started (Windows)
+
+Run `RUN_WINDOWS.cmd`, then open http://127.0.0.1:3030. Install browser binaries with `python -m playwright install chromium` in the virtual environment if needed. Install pytest separately and run `python -m pytest -q` for unit checks.
+
+## Components
+
+| File | Purpose |
+|---|---|
+| app.py | API and application entry point |
+| index.html | Dashboard |
+| manual.py | Manual recording |
+| evidence.py | Evidence capture |
+| dependency.py | Component dependency analysis |
+| report.py | Reporting |
+| requirements.txt | Python dependencies |
+
+## Existing implementation notes and limitations
+
 Run RUN_WINDOWS.cmd and open http://127.0.0.1:3030. Use only authorized test environments. Explicit interaction checkbox permits real website actions; even tab/search controls can have side effects. Automatic planning is restricted to discovered role=tab and input[type=search] controls plus visibility checks. State discovery is bounded and not exhaustive; positional selectors may become stale. Manual mode opens a headed browser and records click/change events, redacts values, captures best-effort after screenshots only. Stop via dashboard. Manual replay is deliberately blocked. Automatic replay uses saved ordered steps and compares aligned verdicts; reauthorize interactions. Replay last run is available in current dashboard session. Reports and saved workflow may contain confidential data including explicit test values, screenshots and API data. Keep local; enable vision only with permission to transmit screenshots to configured gateway. Vision requires compatible chat-completions model; failures are reported. Theme extracts computed text/accent/font and candidate logo; custom fonts/icons not bundled. Print using browser. API association is temporal, not proof of causality. No full browser or gateway verification performed. Run python -m pytest -q after installing pytest for five smoke/unit checks.
 
 ## CSS Selector Studio
