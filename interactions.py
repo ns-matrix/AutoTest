@@ -1,3 +1,4 @@
+from insights import read_region
 import asyncio
 from urllib.parse import urlsplit
 from playwright.async_api import expect
@@ -68,6 +69,15 @@ async def visit(page, loc, step, case, directory, number, clean):
         await destination.screenshot(path=str(directory/name),full_page=True,timeout=8000)
         case['destination']=dict(url=clean(url),title=await destination.title(),http=status,
             text=(await destination.locator('body').inner_text(timeout=3000))[:1600],image=name)
+        try:
+            region=step.data_selector or step.expected_selector or 'body'
+            target=destination.locator(region).first
+            if not await target.is_visible():
+                region='body'
+                target=destination.locator(region)
+            case['data']=await read_region(target,region,step.data_offset,step.data_tolerance)
+        except Exception as exc:
+            case['capture_note']=type(exc).__name__
         case['steps'].append('Inspect '+clean(url))
         if status and status>=400:
             raise AssertionError('Destination HTTP '+str(status))

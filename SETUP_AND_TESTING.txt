@@ -59,3 +59,41 @@ How to run
 7. Review reports/<run-id>/index.html and result.json. Assertions determine
    verdicts. Detection samples a bounded set of DOM nodes, so slow updates,
    canvas content, iframes and closed shadow roots can need custom tests.
+
+REPORT ANALYSIS AND RETESTS
+No extra runtime packages. From Test workspace, enter the report container
+in Report region (for example #holdings or table.daily). Set the timezone
+offset and tolerance under Advanced functional overrides > Clock check
+settings. IST uses 330. Select a precise report region without private data.
+If the report appears only after an action, add that action before starting.
+Use the explicit clock action for a timestamp that must match the system.
+
+Each run creates index.html, analysis.html, analysis.json and result.json.
+Open Reports & replay > Data analysis. Use Replay on a case or choose
+Review and replay > All recorded actions for a full retest. Keep earlier
+report folders. New independent Start test runs start a new comparison group.
+Original and previous links connect the versions. While Studio is running,
+the analysis footer lists available runs in the same group.
+
+The comparison counts visible table rows, list items, cards or text lines
+in that order. Only rendered records are included. Pagination and virtual
+scrolling can hide rows. Comparisons sample the first 100 records, up to
+500 characters each. Value edits appear as removed and added records.
+Changes following an action are observations, not proof of causation.
+The report region takes precedence over individual outputs. Link inspection
+uses destination content when the requested region is absent.
+
+Automatic timestamp observations scan time elements and the first 6000
+characters of region text, up to 20 distinct matches. Use ISO dates or
+day-first DD/MM/YYYY or DD-MM-YYYY and numeric times. A time without a date
+uses the nearest day. Day differences are signed calendar days. Historical
+report dates do not fail an assertion by themselves. Use current-time
+discovery only for pages where those fields represent the present.
+
+An optional local chat model can suggest test titles, objectives and plans.
+During analysis it can request read_case, read_values, read_times and
+compare_values via bounded JSON messages. No tool executes model code.
+Only enable the model on approved data. Samples, logs and screenshots can
+include private information. Clear the LLM URL for deterministic analysis.
+For the additional checks with AUTOTEST_BROWSER set, run
+python -m pytest -q test_analysis.py test_workflow.py
