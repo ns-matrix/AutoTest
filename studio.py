@@ -1,3 +1,4 @@
+from workflow import guard
 from features import DISCOVER
 from pydantic import BaseModel
 from playwright.async_api import async_playwright
@@ -15,7 +16,7 @@ async def inspect(cfg):
         path=cfg.browser_path or next((str(p) for p in [Path(os.environ.get('PROGRAMFILES','C:/Program Files'))/'Google/Chrome/Application/chrome.exe',Path(os.environ.get('PROGRAMFILES(X86)','C:/Program Files (x86)'))/'Microsoft/Edge/Application/msedge.exe'] if p.exists()),None) or shutil.which('chromium') or shutil.which('google-chrome')
         browser=await pw.chromium.launch(executable_path=path,headless=True) if path else await pw.chromium.launch(channel='chrome',headless=True)
         try:
-            page=await browser.new_page(); await page.goto(cfg.url,wait_until='domcontentloaded',timeout=30000)
+            page=await browser.new_page(service_workers="block"); await guard(page); await page.goto(cfg.url,wait_until='domcontentloaded',timeout=30000)
             items=await page.evaluate(DISCOVER)
             result={'items':items,'url':page.url}
             if cfg.selector:
