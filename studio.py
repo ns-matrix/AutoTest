@@ -1,3 +1,4 @@
+from structure import scan
 from workflow import guard
 from features import DISCOVER
 from pydantic import BaseModel
@@ -18,7 +19,7 @@ async def inspect(cfg):
         try:
             page=await browser.new_page(service_workers="block"); await guard(page); await page.goto(cfg.url,wait_until='domcontentloaded',timeout=30000)
             items=await page.evaluate(DISCOVER)
-            result={'items':items,'url':page.url}
+            result={'items':items,'url':page.url,'groups':await scan(page,items)}
             if cfg.selector:
                 result['match']=await page.evaluate('s=>{let a=[...document.querySelectorAll(s)];return {count:a.length,visible:a.filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility==="visible").length}}',cfg.selector)
             return result

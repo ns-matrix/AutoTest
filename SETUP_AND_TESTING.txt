@@ -132,3 +132,24 @@ If vision returns HTTP 429, Studio stops additional vision requests in the run.
 Review local screenshots and retry after the provider rate limit resets.
 Legacy /api/extension/next polling is answered as idle. Disable the unused
 extension in your browser to stop the requests and transmission of tab URLs.
+
+BEAUTIFUL SOUP 4 | ELEMENT GROUPS
+Install requirements.txt again. The beautifulsoup4 package includes its
+Soup Sieve dependency. Rebuild the offline wheelhouse before transfer.
+Use Selector testing > Auto-detect elements > Element groups.
+- Expand a form, toolbar, tab list, carousel, navigation area or section.
+- Queue group adds its discovered selectors for visibility checks and turns
+  off automatic discovery. Existing explicit steps are kept. Review the
+  queue before starting. The queue supports up to 100 selectors.
+- Choose a relationship button to fill Source A and Output B. Review the
+  action, condition and input. Add test case, authorize and run.
+- Use the execution report to see declared targets and observed differences.
+  structure.json contains the initial map. result.json includes case evidence.
+- HTML associations indicate intended relationships. A changed output can
+  also be caused by timers or unrelated events. Explicit assertions control
+  verdicts. Relationships are supplied to the configured model when enabled.
+- Discovery uses up to 300 visible browser candidates in the rendered main
+  document and 12 linked targets per control. Large documents above four
+  million characters fall back to browser-only testing. Duplicate target
+  IDs are ignored. Scripts, closed shadow roots and frame internals may
+  require explicit selectors. Use the narrowest appropriate page region.

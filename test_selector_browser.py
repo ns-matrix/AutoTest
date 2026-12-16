@@ -8,7 +8,7 @@ import app
 
 @app.app.get('/sample',response_class=HTMLResponse)
 def sample():
-    return """<button id="go" onclick="document.querySelector('#next').disabled=false">Enable</button>
+    return """<button id="go" aria-controls="next" onclick="document.querySelector('#next').disabled=false">Enable</button>
     <button disabled id="next">Next</button>
     <input id="search" type="search" onkeydown="if(event.key==='Enter') setTimeout(()=>document.querySelector('#result').textContent='Matched',300)">
     <output id="result">Waiting</output>
@@ -33,7 +33,16 @@ def smoke():
         page=browser.new_page();page.set_default_timeout(5000)
         page.on('pageerror',lambda e:print('JS error',e))
         page.goto(base)
-        page.locator('#sourceA').fill('#go')
+        page.locator('#u').fill(base+'/sample')
+        page.locator('#p').fill(exe)
+        page.get_by_text('Auto-detect elements',exact=True).click()
+        page.locator('#groupMap summary').first.click(timeout=12000)
+        page.get_by_text('aria-controls → #next',exact=True).click()
+        assert page.locator('#sourceA').input_value()=='#go'
+        assert page.locator('#outputB').input_value()=='#next'
+        page.get_by_text('Queue group',exact=True).first.click()
+        assert '#go' in page.locator('#multi').input_value()
+        assert not page.locator('#a').is_checked()
         page.locator('#outputB').fill('#next')
         page.locator('#conditionB').select_option('enabled')
         page.get_by_text('Add test case',exact=True).click(timeout=4000)
@@ -51,6 +60,9 @@ def smoke():
             return r
         r=wait(rid)
         assert r['summary']['PASSED']==6
+        assert r['cases'][1]['linked_outputs'][0]['changed']
+        assert r['cases'][1]['linked_outputs'][0]['image']
+        assert 'Observed change' in client.get('/reports/'+rid+'/index.html').text
         assert any(e['target']=='#next' and 'disabled' in e['fields'] for e in r['cases'][1]['dependencies'])
         assert all(c['destination']['title']=='Product detail' for c in r['cases'][3:5])
         page.goto(base+'/reports/'+rid+'/index.html')
