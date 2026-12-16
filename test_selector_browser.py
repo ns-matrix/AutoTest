@@ -1,0 +1,82 @@
+"""Run with python test_selector_browser.py and AUTOTEST_BROWSER set to a Chromium executable."""
+import os, threading, tempfile, time
+from pathlib import Path
+import httpx, uvicorn
+from playwright.sync_api import sync_playwright
+from fastapi.responses import HTMLResponse
+import app
+
+@app.app.get('/sample',response_class=HTMLResponse)
+def sample():
+    return """<button id="go" onclick="document.querySelector('#next').disabled=false">Enable</button>
+    <button disabled id="next">Next</button>
+    <input id="search" type="search" onkeydown="if(event.key==='Enter') setTimeout(()=>document.querySelector('#result').textContent='Matched',300)">
+    <output id="result">Waiting</output>
+    <a href="/detail" id="link">Details</a><a href="/detail" target="_blank" id="tab">New tab</a>"""
+
+@app.app.get('/detail',response_class=HTMLResponse)
+def detail():
+    return '<title>Product detail</title><h1>Product details</h1>'
+
+def smoke():
+    exe=os.environ['AUTOTEST_BROWSER']
+    base='http://127.0.0.1:3857'
+    server=uvicorn.Server(uvicorn.Config(app.app,host='127.0.0.1',port=3857,log_level='error'))
+    threading.Thread(target=server.run,daemon=True).start()
+    for _ in range(60):
+        if server.started:break
+        time.sleep(.1)
+    client=httpx.Client(base_url=base,trust_env=False)
+    cfg=dict(url=base+'/sample',browser_path=exe,allow_interactions=True,base_url='',mode='selector')
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=exe)
+        page=browser.new_page();page.set_default_timeout(5000)
+        page.on('pageerror',lambda e:print('JS error',e))
+        page.goto(base)
+        page.locator('#sourceA').fill('#go')
+        page.locator('#outputB').fill('#next')
+        page.locator('#conditionB').select_option('enabled')
+        page.get_by_text('Add test case',exact=True).click(timeout=4000)
+        import json
+        steps=json.loads(page.locator('#s').input_value())
+        steps.extend([dict(action='search',selector='#search',value='sample',expected_selector='#result',expected_text='Matched',condition='changed'),
+                      dict(action='link',selector='#link'),dict(action='link',selector='#tab'),dict(action='visible',selector='#go')])
+        rid=client.post('/run',json={**cfg,'steps':steps}).json()['id']
+        def wait(rid):
+            for _ in range(220):
+                r=client.get('/status/'+rid).json()
+                if r['status']!='running':break
+                time.sleep(.25)
+            print(r['status'],r.get('error'),[(c['status'],c['reason'][:120]) for c in r['cases']])
+            return r
+        r=wait(rid)
+        assert r['summary']['PASSED']==6
+        assert any(e['target']=='#next' and 'disabled' in e['fields'] for e in r['cases'][1]['dependencies'])
+        assert all(c['destination']['title']=='Product detail' for c in r['cases'][3:5])
+        page.goto(base+'/reports/'+rid+'/index.html')
+        page.locator('#TC-002 a.download').click(timeout=4000)
+        page.locator('#reviewPlan select').wait_for(timeout=4000)
+        assert page.locator('#reviewPlan select').input_value()=='TC-002'
+        page.get_by_role('button',name='Test workspace').click()
+        page.get_by_text('Model and evidence settings').click()
+        page.locator('#p').fill(exe)
+        page.locator('#b').fill('')
+        page.locator('#allow').check()
+        page.get_by_role('button',name='Reports & replay').click()
+        page.locator('#reviewPlan button').click()
+        page.wait_for_function("document.querySelector('#msg').textContent.includes('completed')",timeout=16000)
+        assert page.locator('#caseList button').count()==2
+        print('Report replay completed for TC-002')
+        auto=client.post('/run',json={**cfg,'automatic':True,'selectors':['#link']}).json()['id']
+        result=wait(auto)
+        assert result['cases'][-1]['action']=='link' and result['summary']['PASSED']==3
+        browser.close()
+    server.should_exit=True
+
+if __name__=='__main__':
+    with tempfile.TemporaryDirectory() as tmp:
+        app.REPORTS=Path(tmp)
+        mount=next(r for r in app.app.routes if r.path=='/reports')
+        mount.app.directory=tmp
+        mount.app.all_directories=[tmp]
+        smoke()

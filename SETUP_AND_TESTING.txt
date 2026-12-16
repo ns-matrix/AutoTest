@@ -1,0 +1,61 @@
+AutoTest Studio | CSS selector testing and replay
+=================================================
+
+Windows requirements
+- Python 3.12 x64 with pip, venv and the py launcher. Git for updates.
+- Chrome or Edge installed locally. A compatible Chromium executable can also
+  be specified in the workspace. No browser driver or Node.js required.
+- FastAPI >=0.115,<1, Uvicorn >=0.30,<1, Playwright >=1.48,<2,
+  HTTPX >=0.27,<1 and Pydantic >=2,<3. See requirements.txt.
+- Optional pytest for unit tests. Optional approved OpenAI-compatible endpoint
+  for model planning and commentary. Clear the model URL for browser-only QA.
+
+Connected Windows CMD (from the repository folder)
+git fetch origin
+git switch feature/offline-case-replay
+git pull --ff-only origin feature/offline-case-replay
+py -3.12 -m venv .venv
+call .venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
+python -m pip install pytest
+python -m pytest -q test_workflow.py
+set "AUTOTEST_BROWSER=C:\Program Files\Google\Chrome\Application\chrome.exe"
+python test_selector_browser.py
+python -m uvicorn app:app --host 127.0.0.1 --port 3030
+
+Use the actual browser path for the optional smoke test. It uses port 3857.
+Open http://127.0.0.1:3030 for Studio.
+
+Air-gapped installation
+Run PREPARE_OFFLINE.cmd on a matching connected Windows staging machine.
+Transfer source, wheelhouse and approved browser installer. For optional unit
+testing download pytest and dependencies separately into the wheelhouse.
+On the isolated workstation, set approved hosts and run the offline launcher.
+set "AUTOTEST_HOSTS=qa.internal,model.internal"
+RUN_OFFLINE.cmd
+See OFFLINE.md for isolation limitations. Keep reports private. Use only
+authorized test systems with synthetic data and verify network isolation.
+
+How to run
+1. Enter the site URL. Choose Selector testing. Inspect or pick a selector.
+2. In Test a connection, enter A (for example #open) and optionally B (#next).
+   Choose Click button and Enabled. Add test case. To inspect unknown changes,
+   leave B empty. The observed changes are candidates, not proof of causation.
+3. For search use A=#search, Search and press Enter, a test query, B=#results,
+   Changed and optionally expected text. For a separate search button, add
+   a Fill input step first and then a Click button step with the results as B.
+4. For a link use A=a#details and Inspect link and return. Optionally set B
+   to a destination heading with expected text. The report includes a linked
+   screenshot, final URL, title, text excerpt and HTTP status when available.
+   Back navigation may reset unsaved state. Redirects need an assertion.
+5. Authorize interactions and start. Disable automatic discovery to run only
+   explicit steps. Broad discovery limits automatic clicks to selected types.
+   Do not use destructive controls. Use explicit cases for custom buttons.
+6. Open Live activity or Reports & replay. Expand Test cases and use the
+   right-side Replay button. HTML report links require the running local
+   server. Review prerequisite actions, authorize in Test workspace, re-enter
+   input values, then Play. Select Show Chromium to watch. Earlier actions
+   can repeat side effects. Manual groups open for review before execution.
+7. Review reports/<run-id>/index.html and result.json. Assertions determine
+   verdicts. Detection samples a bounded set of DOM nodes, so slow updates,
+   canvas content, iframes and closed shadow roots can need custom tests.
