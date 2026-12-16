@@ -34,7 +34,7 @@ async def verify(page, step, case, previous=None):
     case['steps'].append('Verify '+case['expected'])
     case.update(status='PASSED',reason='Verified '+case['expected'])
 
-async def visit(page, loc, step, case, directory, number, clean):
+async def visit(page, loc, step, case, directory, number, clean, driver=None):
     """Follow the real link, record the destination and restore the source."""
     source=page.url
     href=await loc.evaluate("e=>e.matches('a[href]:not([download])')?e.href:null",timeout=4000)
@@ -52,7 +52,11 @@ async def visit(page, loc, step, case, directory, number, clean):
     page.context.on('response',response)
     destination=page
     try:
-        await loc.click(timeout=8000)
+        if driver:
+            from controls import dispatch
+            await asyncio.to_thread(dispatch,driver,step)
+        else:
+            await loc.click(timeout=8000)
         for _ in range(60):
             if popups or page.url!=source:
                 break

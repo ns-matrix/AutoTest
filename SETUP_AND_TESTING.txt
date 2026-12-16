@@ -97,3 +97,38 @@ Only enable the model on approved data. Samples, logs and screenshots can
 include private information. Clear the LLM URL for deterministic analysis.
 For the additional checks with AUTOTEST_BROWSER set, run
 python -m pytest -q test_analysis.py test_workflow.py
+
+CAROUSEL EVIDENCE AND SELENIUM REPLAY
+Playwright is the default engine. Selenium is included in requirements.txt.
+For an isolated PC, rebuild the wheelhouse on the connected machine.
+ChromeDriver is a separate executable. Use a locally approved ChromeDriver
+matching your installed Chrome build and architecture. Set the following
+in the same CMD window before starting Studio, using your real paths.
+
+set "AUTOTEST_CHROMEDRIVER=C:\Tools\ChromeDriver\chromedriver.exe"
+set "AUTOTEST_BROWSER=C:\Program Files\Google\Chrome\Application\chrome.exe"
+python -m pytest -q test_controls.py
+python -m uvicorn app:app --host 127.0.0.1 --port 3030
+
+AUTOTEST_BROWSER is used by the tests. For Selenium replay specify Chrome
+in the Studio browser path field. Choose Selenium input + Playwright evidence
+in Reports & replay. ChromeDriver supplies clicks, fills and key presses.
+Playwright handles navigation, assertions, network observations and screenshots.
+Use Playwright for complex keyboard shortcuts and non-CSS locators. Offline
+mode requires network isolation outside the app. Selenium uses a fresh Chrome
+session with a different service-worker policy. No driver is downloaded by Studio.
+
+A saved plan with navigate + visible cannot replay a button click.
+Use Reports & replay > Review and replay > Load selectors for a new functional
+test. Review the queue, check automatic discovery, authorize interactions and
+start. Select the smallest container enclosing both arrows. Paired Next and
+Previous controls are tested separately, up to eight per container. The test
+checks position and active state. Autoplay can affect results. Use an explicit
+output assertion for a specific expected slide. Disabled controls are skipped.
+Inspect the highlighted target image, before/after pair and numbered steps.
+
+The model can add one note per recorded step. The actual step log is preserved.
+If vision returns HTTP 429, Studio stops additional vision requests in the run.
+Review local screenshots and retry after the provider rate limit resets.
+Legacy /api/extension/next polling is answered as idle. Disable the unused
+extension in your browser to stop the requests and transmission of tab URLs.

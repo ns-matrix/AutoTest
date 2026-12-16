@@ -23,7 +23,7 @@ READ = r"""el=>{
  excerpt:lines.join('\n').slice(0,6000)}
 }"""
 
-DATE=re.compile(r'(?<![\d/.-])(?:(?:\d{4}-\d{2}-\d{2}|\d{2}[/-]\d{2}[/-]\d{4})(?:[ T](?=\d{1,2}:)|\b)|(?=\d{1,2}:))(?:\d{1,2}:\d{2}(?::\d{2})?(?: ?[AaPp][Mm])?(?:Z|[+-]\d{2}:?\d{2})?)?(?!\d)')
+DATE=re.compile(r'(?<![\d/.-])(?:(?:\d{1,2}-[A-Za-z]{3}-\d{4}|\d{4}-\d{2}-\d{2}|\d{2}[/-]\d{2}[/-]\d{4})(?:[ T](?=\d{1,2}:)|\b)|(?=\d{1,2}:))(?:\d{1,2}:\d{2}(?::\d{2})?(?: ?[AaPp][Mm])?(?: IST|Z|[+-]\d{2}:?\d{2})?)?(?!\d)')
 
 def timings(data, offset, tolerance):
     now=datetime.fromisoformat(data['captured'])
@@ -35,11 +35,13 @@ def timings(data, offset, tolerance):
         fmt=''
         if re.match(r'\d{4}-',value):
             fmt='%Y-%m-%d'
+        elif re.match(r'\d{1,2}-[A-Za-z]{3}-',value):
+            fmt='%d-%b-%Y'
         elif re.match(r'\d{2}[-/]',value):
             fmt=value[2].join(['%d','%m','%Y'])
         if ':' in value:
             if fmt:
-                fmt+=value[10]
+                fmt+='T' if 'T' in value[:11] and re.search(r'\dT\d',value) else ' '
             meridian=re.search(' ?[AP]M',value,re.I)
             fmt+='%I:%M' if meridian else '%H:%M'
             if re.search(r'\d:\d\d:\d\d',value):
@@ -48,7 +50,9 @@ def timings(data, offset, tolerance):
                 fmt+=(' ' if meridian.group().startswith(' ') else '')+'%p'
             if re.search(r'(Z|[+-]\d\d:?\d\d)$',value):
                 fmt+='%z'
-        status,reason,record=clock(value,fmt,tolerance,offset,now)
+        ist=value.endswith(' IST')
+        status,reason,record=clock(value.removesuffix(' IST'),fmt,tolerance,330 if ist else offset,now)
+        record['display']=value
         record.update(note=reason,signal={'PASSED':'Within tolerance','FAILED':'Different','INCONCLUSIVE':'Unparsed'}[status])
         result.append(record)
         if len(result)==20:
@@ -248,6 +252,9 @@ def render_analysis(run,d):
                 parts.extend('<ins>+ '+e(x)+'</ins>' for x in change['added'])
             for t in change.get('previous_times',[]):
                 parts.append('<p>Earlier time · '+e(t['display'])+' · '+e(t['note'])+'</p>')
+        if c.get('target_image'):
+            name=e(c['target_image'])
+            parts.append(f'<p><a href="{name}"><img src="{name}" alt="Highlighted control"></a></p>')
         image=c.get('report_image') or c.get('destination',{}).get('image') or c.get('after')
         if image:
             parts.append(f'<p><a href="{e(image)}"><img src="{e(image)}" alt="Captured evidence"></a></p>')
