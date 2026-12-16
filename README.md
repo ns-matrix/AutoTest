@@ -5,6 +5,8 @@
 
 **New** · [Offline setup, clock checks, logs and per-case replay](OFFLINE.md)
 
+**NSE India** · [Website QA profile and selector dictionary](skills/nse-website-qa/SKILL.md)
+
 ## Overview
 
 Experimental local website testing workspace using Python, FastAPI and Playwright, with optional OpenAI-compatible model integration.

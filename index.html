@@ -9,7 +9,15 @@ label{font-weight:550}input,select,textarea{background:#fbfcfe;max-width:100%}in
 .case span{flex:1}.case button{margin-left:auto}.case strong{color:#067368}.case.failed strong{color:#ad3434}
 #elements{padding:8px}#elements option{padding:6px}summary{font-weight:650}button:disabled{opacity:.55}
 @media(max-width:720px){body{padding:6px}.grid,.pair{grid-template-columns:1fr}section{padding:14px}.case{flex-wrap:wrap}.case span{min-width:55%}}
-</style><header><h1>AutoTest Studio</h1><p>Selector testing &nbsp; / &nbsp; Browser evidence &nbsp; / &nbsp; Replay</p></header><nav class="tabs"><button onclick="view(0)">Test workspace</button><button onclick="view(1)">LLM playground</button><button onclick="view(2)">Live activity</button><button onclick="view(3)">Reports & replay</button></nav><section id="workspace"><label>Website URL<input id=u placeholder="https://example.com"></label><details><summary>Model and evidence settings</summary><div class="grid"><label>LLM base URL<input id=b value="http://127.0.0.1:31415/v1"></label><label>Model<input id=m value=auto></label><label>API key<input id=k type=password></label><label>Vision endpoint (optional)<input id=vb></label><label>Vision model<input id=vm></label><label>Vision API key (optional)<input id=vk type=password></label><label><input type=checkbox id=ctx> Full-page highlighted evidence</label></div></details><div class="panel"><h3>Report data</h3><label>Report region · CSS selector<input id="reportRegion" placeholder="#sales-table or .results"></label>
+</style><header><h1>AutoTest Studio</h1><p>Selector testing &nbsp; / &nbsp; Browser evidence &nbsp; / &nbsp; Replay</p></header><nav class="tabs"><button onclick="view(0)">Test workspace</button><button onclick="view(1)">LLM playground</button><button onclick="view(2)">Live activity</button><button onclick="view(3)">Reports & replay</button></nav><section id="workspace"><details class="panel" id="nsePanel"><summary>NSE India · Website QA</summary>
+<p>Scan the rendered page and review the detected groups. The scan opens the page without clicking controls.</p>
+<button id="nseScan" onclick="scanNSE()">Scan www.nseindia.in</button>
+<button onclick="scanNSE(true)">Scan entered NSE page</button>
+<p id="nseInfo" role="status"></p><div id="nseGroups"></div>
+<div id="nseActions" hidden><label>Search sample<input id="nseQuery" value="NIFTY"></label>
+<button class="primary" onclick="loadNSE()">Load selected checks</button>
+<button onclick="exportNSE()">Download selector dictionary</button>
+<p>Review the queue before starting. Links, typing and clicks require interaction authorization.</p></div></details><label>Website URL<input id=u placeholder="https://example.com"></label><details><summary>Model and evidence settings</summary><div class="grid"><label>LLM base URL<input id=b value="http://127.0.0.1:31415/v1"></label><label>Model<input id=m value=auto></label><label>API key<input id=k type=password></label><label>Vision endpoint (optional)<input id=vb></label><label>Vision model<input id=vm></label><label>Vision API key (optional)<input id=vk type=password></label><label><input type=checkbox id=ctx> Full-page highlighted evidence</label></div></details><div class="panel"><h3>Report data</h3><label>Report region · CSS selector<input id="reportRegion" placeholder="#sales-table or .results"></label>
 <small>Capture this region after each action. Leave blank to follow the output. Replays compare against the original and previous reports.</small></div>
 <label>Browser executable (optional)<input id=p></label><label><input type=checkbox id=a checked> Automatic discovery and planning</label><br><label><input type=checkbox id=allow> I authorize the explicit interactions below on this website</label><label><input type=checkbox id=manual> Manual recording</label><br><label><input type=checkbox id=vision> Send screenshots to vision model (may contain sensitive data)</label><nav><button onclick="mode('selector')">Selector testing</button>  <button onclick="mode('website')">Whole website</button> <button onclick="mode('manual')">Manual recorder</button></nav><h2 id="modeTitle">Selector testing</h2><div id="selectorPanel"><label>Selected CSS selectors (one per line)<textarea id="multi" rows="5"></textarea></label><button onclick="addSelected()">Add selected elements</button><button type="button" onclick="discover()">Auto-detect elements</button> <button onclick="pickElement()">Pick element visually</button><p id="inspectStatus"></p><div id="groupMap"></div><select id="elements" multiple size="8" style="width:100%" onchange="choose()"><option value="">Select discovered element</option></select><label>CSS selector<input id="target" placeholder="#search"></label><button onclick="discover(true)">Validate selector</button> <button onclick="addSelected()">Add selector to queue</button></div><div class="panel" id="quick">
 <h3>Test a connection</h3><label>Case title<input id="caseName" placeholder="Describe the test or let the model suggest a title"></label>
@@ -34,6 +42,53 @@ let shown=0;function showLogs(items){if(items.length<shown){stream.replaceChildr
 
 function element(tag,text,parent){
  const node=document.createElement(tag);node.textContent=text;parent.append(node);return node
+}
+let nseMap=[],nseURL=''
+async function scanNSE(entered=false){
+ const url=entered?u.value.trim():'https://www.nseindia.in/'
+ nseInfo.textContent='Inspecting NSE…';nseGroups.replaceChildren();nseActions.hidden=true
+ try{
+   const res=await fetch('/inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url,browser_path:p.value,nse:true})})
+   const data=await res.json()
+   if(!res.ok)throw Error(data.detail)
+   nseURL=data.url;nseMap=data.dictionary
+   if(!nseMap.length)throw Error('No testable controls found. Check site access and page loading.')
+   const groups=[...new Set(nseMap.map(x=>x.group))]
+   const absent=['Market statistics','Turnover','Indices','Chart','Search','Timestamps'].filter(x=>!groups.includes(x))
+   nseInfo.textContent=nseMap.length+' checks in '+groups.length+' groups. '+(absent.length?'Not detected here: '+absent.join(', '):'')
+   for(const group of groups){
+     const box=element('details','',nseGroups)
+     const members=nseMap.filter(x=>x.group===group)
+     element('summary',group+' · '+members.length,box)
+     const toggle=element('button','Toggle group',box)
+     toggle.onclick=()=>{const inputs=[...box.querySelectorAll('input')];const value=inputs.some(x=>!x.checked);inputs.forEach(x=>x.checked=value)}
+     for(const item of members){
+       const row=element('div','',box);row.className='bubble'
+       const label=element('label','',row)
+       const cb=element('input','',label);cb.type='checkbox';cb.value=nseMap.indexOf(item)
+       cb.checked=item.action==='visible'&&!['Other controls','Other links','Footer'].includes(group)
+       label.append(document.createTextNode(' '+item.label+' · '+item.action+' / '+item.check))
+       element('div',item.tag+' · '+item.selector+' · Classes: '+item.classes.join(' '),row)
+     }
+   }
+   nseActions.hidden=false
+ }catch(err){nseInfo.textContent=err.message}
+}
+function loadNSE(){
+ const selected=[...nseGroups.querySelectorAll('input:checked')].map(cb=>nseMap[Number(cb.value)])
+ if(!selected.length||selected.length>100)return alert('Select between 1 and 100 checks.')
+ if(selected.some(x=>x.check==='query')&&!nseQuery.value.trim())return alert('Supply a search term.')
+ if((multi.value.trim()||s.value.trim()!=='[]')&&!confirm('Replace the current queue with the selected NSE checks?'))return
+ const steps=selected.sort((a,b)=>Number(a.action!=='visible')-Number(b.action!=='visible')).map(x=>({
+   title:x.group+' · '+x.label,selector:x.selector,action:x.action,nse_check:x.check,nse_label:x.identity||'',nse_path:x.path||'',
+   direction:x.direction||'',evidence_selector:x.evidence_selector||'',expected_selector:x.expected_selector||'',value:x.check==='query'?nseQuery.value.trim():''
+ }))
+ mode('selector');u.value=nseURL;multi.value='';a.checked=false;allow.checked=false;manual.checked=false;zone.value='330';autoClock.checked=false;reportRegion.value=''
+ s.value=JSON.stringify(steps,null,2);drawQueue();nseInfo.textContent=steps.length+' checks loaded. Review actions before starting.';queue.scrollIntoView()
+}
+function exportNSE(){
+ const url=URL.createObjectURL(new Blob([JSON.stringify({page:nseURL.split(/[?#]/)[0],controls:nseMap},null,2)],{type:'application/json'}))
+ const link=document.createElement('a');link.href=url;link.download='nse-selectors.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 function showGroups(groups){
  const box=document.getElementById('groupMap');box.replaceChildren()

@@ -21,7 +21,8 @@ ARROWS = r"""root=>{
  const controls=[];
  for(const el of root.querySelectorAll('button,[role=button],.slick-arrow,.swiper-button-next,.swiper-button-prev,.owl-next,.owl-prev')){
    if(!el.getClientRects().length||el.closest('form,a[href]')||getComputedStyle(el).visibility==='hidden')continue;
-   let label=[el.getAttribute('aria-label'),el.title,el.innerText].filter(Boolean).join(' ').trim()
+   let label=(el.getAttribute('aria-label')||el.title||el.innerText||'').trim()
+   const description=[label,el.title,el.innerText].join(' ')
    if(/delete|remove|submit|pay|purchase|logout|send|confirm|buy|sell/i.test(label))continue
    const cls=String(el.className)
    const known=/slick-|swiper-|owl-|carousel-|splide|flickity/i.test(cls)

@@ -1,3 +1,4 @@
+from nse_profile import validate_target, verify_data
 from structure import scan as scan_structure, index as structure_index, sample, measure
 from controls import DisabledControl, arrows, mark, movement, POSITION, start_driver, dispatch
 from insights import collect, analyse, render_analysis, tool_record
@@ -23,6 +24,9 @@ app=FastAPI(); app.mount('/reports',StaticFiles(directory=REPORTS),name='reports
 runs={}; jobs=set()
 class Step(BaseModel):
     title:str=""
+    nse_check:Literal["","visible","breadth","turnover","timestamp","quotes","query","arrow","tab","destination"]=""
+    nse_label:str=""
+    nse_path:str=""
     direction:Literal["","next","previous"]=""
     data_selector:str=""
     data_offset:int|None=Field(default=None,ge=-840,le=840)
@@ -192,6 +196,9 @@ async def execute(rid,cfg):
                                     await contextual(page,s.evidence_selector or s.selector,d/f'{i}-before-context.jpg'); c['before_context']=f'{i}-before-context.jpg'
                             except Exception: pass
                         loc=page.locator(s.selector) if s.selector else None
+                        if s.nse_check:
+                            await validate_target(page,loc,s)
+                            c['steps'].append('Match NSE selector on the rendered page')
                         if s.action=='navigate':
                             resp=await page.goto(s.value,wait_until='domcontentloaded',timeout=30000); c['steps'].append('Navigate to '+safe_url(s.value)); c['status']='PASSED' if resp and resp.status<400 else 'FAILED'; c['reason']='Document HTTP '+str(resp.status if resp else 'unknown')
                         elif s.action=='clock':
@@ -205,6 +212,8 @@ async def execute(rid,cfg):
                             await loc.wait_for(state='visible',timeout=5000)
                             c['steps'].append('Locate the selected region and check that it is visible')
                             c.update(status='PASSED',reason='Visible only. No click executed in this case.')
+                            if s.nse_check in ('breadth','turnover','quotes','timestamp'):
+                                await verify_data(loc,s.nse_check,c)
                         elif s.action in ('click','fill','press','search','link'):
                             if not cfg.allow_interactions: c['status']='SKIPPED'; c['reason']='Interactions not authorized'
                             else:
@@ -231,6 +240,10 @@ async def execute(rid,cfg):
                                     c['reason']='Action completed; outcome not asserted'
                                     if s.direction:
                                         await movement(root,prior_position,c)
+                                    if s.nse_check=='query':
+                                        if not s.value.strip() or await loc.input_value()!=s.value:
+                                            raise AssertionError('Search field did not retain the test query')
+                                        c.update(status='PASSED',expected='Query retained in search input',reason='Query retained. Results not asserted.')
                                     await verify(page,s,c,prior)
                         else: c['status']='SKIPPED'; c['reason']='Unsupported action'
                     except DisabledControl:
