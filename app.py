@@ -49,7 +49,7 @@ class Step(BaseModel):
 class Run(BaseModel):
     url:str
     report_selector:str=''
-    steps:list[Step]=Field(default_factory=list,max_length=100)
+    steps:list[Step]=Field(default_factory=list,max_length=300)
     base_url:str='http://127.0.0.1:31415/v1'
     model:str='auto'
     api_key:str=''

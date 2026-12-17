@@ -192,3 +192,16 @@ For a search test, enter a known query and specify the results selector
 and expected text. Check the highlighted source and changed results,
 then replay with the same input. A changing ticker alone must not pass it.
 Use /logs to search, pause or resume the combined stream or choose a run.
+
+Batch selection
+Choose Auto-detect elements. In Test plan, tick cases, Select all, or use
+Select filtered to add matching cases. Clear selection resets all checks.
+Click Use selected cases, review actions, enter a shared search term when
+requested, authorize interactions and click Run selected cases.
+This runs up to 300 cases in order plus the page load. It ignores the
+manual queue, extra selectors, report region and automatic discovery.
+Review the actions before testing. Heuristics cannot identify all side
+effects. For clicks and searches with a target the default check requires
+a visible changed output. Expand Manual connection test for custom checks.
+New graph reports served from Studio can also send selections back for
+review. Rescan if the URL needs query parameters or the page has changed.

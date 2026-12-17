@@ -36,6 +36,26 @@ def smoke():
         page.locator('#u').fill(base+'/sample')
         page.locator('#p').fill(exe)
         page.get_by_text('Auto-detect elements',exact=True).click()
+        frame=page.frame_locator('#flowFrame')
+        frame.locator('#allCases').click(timeout=12000)
+        assert frame.locator('article input:checked').count()>=5
+        frame.locator('#clearCases').click()
+        frame.locator('nav input').fill('#go')
+        frame.locator('#matching').click()
+        frame.locator('nav input').fill('')
+        assert frame.locator('article input:checked').count()==1
+        frame.locator('#applyCases').click()
+        assert not page.locator('#pairForm').evaluate('e=>e.open')
+        page.locator('#allow').check()
+        page.locator('#multi').fill('#unrelated')
+        with page.expect_response(lambda r:r.url==base+'/run') as reply:
+            page.locator('#runBatch').click()
+        picked=reply.value.json()['id']
+        page.wait_for_function("document.querySelector('#msg').textContent.includes('completed')",timeout=20000)
+        chosen=client.get('/status/'+picked).json()['cases']
+        assert len(chosen)==2 and chosen[1]['selector']=='#go' and chosen[1]['status']=='PASSED',chosen[1]['reason']
+        page.get_by_role('button',name='Test workspace').click()
+        page.locator('#multi').fill('')
         page.locator('#groupMap summary').first.click(timeout=12000)
         page.get_by_text('aria-controls → #next',exact=True).click()
         assert page.locator('#sourceA').input_value()=='#go'
@@ -96,6 +116,22 @@ def smoke():
         assert page.locator('ol').count()
         page.get_by_text('Case evidence',exact=True).click()
         page.wait_for_function("Array.from(document.images).some(i=>i.naturalWidth>0)",timeout=5000)
+        page.get_by_text('Test plan',exact=True).click()
+        page.locator('#allCases').click()
+        page.locator('#applyCases').click()
+        page.locator('#batch').wait_for()
+        assert page.locator('#batchList p').count()==5
+        assert not page.locator('#allow').is_checked()
+        page.get_by_text('Model and evidence settings').click()
+        page.locator('#p').fill(exe)
+        page.locator('#b').fill('')
+        page.locator('#batchTerm').fill('sample')
+        page.locator('#allow').check()
+        with page.expect_response(lambda r:r.url==base+'/run') as reply:
+            page.locator('#runBatch').click()
+        batch=wait(reply.value.json()['id'])
+        assert batch['status']=='completed' and len(batch['cases'])==6
+        assert {x['selector'] for x in batch['cases'][1:]}=={'#go','#next','#search','#link','#tab'}
         browser.close()
     server.should_exit=True
 

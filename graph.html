@@ -7,15 +7,43 @@ input{flex:1;min-width:130px}main{display:grid;grid-template-columns:minmax(230p
 #tree{max-height:68vh;overflow:auto;padding:6px}#tree button{display:block;text-align:left;font:13px monospace;border:none;white-space:nowrap}
 #detail{max-height:68vh;overflow:auto}small{color:#51697b}article{margin:10px 0}img{max-width:48%;max-height:220px;vertical-align:top;margin:3px}pre{white-space:pre-wrap}svg{width:100%;display:block}footer{padding:15px}svg g{cursor:pointer}svg g:hover rect{stroke-width:3}
 @media(max-width:650px){main{grid-template-columns:1fr}#tree{max-height:220px}#detail{max-height:none}}
+#bulk{display:flex;align-items:center;gap:8px;padding:0 12px 12px;flex-wrap:wrap}#bulk[hidden]{display:none}
+article label{display:flex;gap:10px;align-items:center;font-weight:650;cursor:pointer}
+input[type=checkbox]{min-width:18px;width:18px;height:18px;flex:none;accent-color:#096e65}
+article:has(:checked){border-color:#096e65;background:#edf9f5}button:disabled{opacity:.55;cursor:default}
 </style>
 <header><h1>Node explorer</h1><div id="metrics"></div></header>
 <nav><button class="on">DOM tree</button><button>Relationships</button><button>Test plan</button><button>Case evidence</button><input placeholder="Filter CSS, class, label or case"></nav>
+<div id="bulk" hidden><button id="allCases">Select all</button><button id="matching">Select filtered</button><button id="clearCases">Clear selection</button><strong id="totalPicked"></strong><button class="on" id="applyCases">Use selected cases</button></div>
 <main><section id="tree"></section><section id="detail"></section></main>
 <footer>Initial rendered structure plus observed nodes. A declared link describes markup. A change during an action does not prove causation.</footer>
 <script>
-const data=/*GRAPH_DATA*/,nodes=new Map(data.nodes.map(n=>[n.css,n])),tree=document.querySelector('#tree'),detail=document.querySelector('#detail'),filter=document.querySelector('input')
+const data=/*GRAPH_DATA*/,nodes=new Map(data.nodes.map(n=>[n.css,n])),tree=document.querySelector('#tree'),detail=document.querySelector('#detail'),filter=document.querySelector('nav input')
 const buttons=[...document.querySelectorAll('nav button')]
-let mode=0,selected=(data.edges.find(x=>x.kind==='observed')||data.edges.find(x=>x.kind==='declared'))?.source||data.nodes[0]?.css
+const picks=new Set(),embedded=window.parent!==window
+const bulkBar=document.querySelector('#bulk'),apply=document.querySelector('#applyCases')
+function invalidate(){
+ if(embedded)parent.postMessage({kind:'selectionEdited'},'*')
+}
+function sync(){
+ document.querySelector('#totalPicked').textContent=picks.size+' of '+data.plan.length+' selected'
+ apply.disabled=!picks.size
+}
+const matches=x=>JSON.stringify(x).toLowerCase().includes(filter.value.toLowerCase())
+document.querySelector('#allCases').onclick=()=>{data.plan.forEach(p=>picks.add(p));invalidate();draw()}
+document.querySelector('#matching').onclick=()=>{data.plan.filter(matches).forEach(p=>picks.add(p));invalidate();draw()}
+document.querySelector('#clearCases').onclick=()=>{picks.clear();invalidate();draw()}
+apply.onclick=()=>{
+ const ids=data.plan.map((p,i)=>picks.has(p)?i:-1).filter(i=>i>=0)
+ if(embedded)parent.postMessage({kind:'caseSelection',ids},'*')
+ else {
+   const match=location.pathname.match(/^\/reports\/([a-f0-9]{12})\/graph.html$/)
+   if(!match)return alert('Open this report in AutoTest Studio to queue cases.')
+   sessionStorage.setItem('plan-'+match[1],JSON.stringify(ids))
+   location.href='/?pick='+match[1]
+ }
+}
+let mode=embedded?2:0,selected=(data.edges.find(x=>x.kind==='observed')||data.edges.find(x=>x.kind==='declared'))?.source||data.nodes[0]?.css
 function add(p,t,v){const el=document.createElement(t);el.textContent=v;p.append(el);return el}
 function button(p,v,fn){const el=add(p,'button',v);el.onclick=fn;return el}
 const summary=data.summary
@@ -61,7 +89,7 @@ function graph(css){
 }
 function draw(){
  tree.replaceChildren();detail.replaceChildren();buttons.forEach((b,i)=>b.classList.toggle('on',i===mode))
- const matches=x=>JSON.stringify(x).toLowerCase().includes(filter.value.toLowerCase())
+ bulkBar.hidden=mode!==2;sync()
  if(mode<2){
  const links=new Set(data.edges.filter(x=>x.kind!=='contains').flatMap(x=>[x.source,x.target]))
  const list=data.nodes.filter(n=>matches(n)&&(mode===0||links.has(n.css)||n.control||n.css===selected))
@@ -69,7 +97,9 @@ function draw(){
  for(const n of list){const b=button(tree,(n.control?'● ':'')+(n.label||n.tag)+'  '+n.css.slice(-38),()=>{selected=n.css;draw()});b.title=n.css;b.classList.toggle('on',selected===n.css);if(!mode)b.style.marginLeft=Math.min(n.depth*12,160)+'px'}
  graph(selected)
  }else if(mode===2){
- for(const p of data.plan.filter(matches)){button(tree,p.objective,()=>jump(p.source));const a=add(detail,'article','');add(a,'h3',p.objective);add(a,'code',p.source+' → '+p.target);add(a,'p',p.attempted?'Source interaction attempted':'Source interaction not attempted');const ol=add(a,'ol','');for(const x of p.steps)add(ol,'li',x);add(a,'p',p.expected)}
+ for(const p of data.plan.filter(matches)){button(tree,p.objective,()=>jump(p.source));const a=add(detail,'article','');const label=add(a,'label',''),check=add(label,'input','');check.type='checkbox';check.checked=picks.has(p)
+ check.onchange=()=>{if(check.checked)picks.add(p);else picks.delete(p);invalidate();sync()}
+ add(label,'span',p.objective+' · '+(p.action||'visible'));add(a,'code',p.source+' → '+p.target);const info=add(a,'details','');add(info,'summary','Steps and expected result');add(info,'p',p.attempted?'Source interaction attempted':'Source interaction not attempted');const ol=add(info,'ol','');for(const x of p.steps)add(ol,'li',x);add(info,'p',p.expected)}
  }else for(const c of data.cases.filter(matches)){button(tree,c.id+' · '+c.status,()=>{detail.replaceChildren();evidence(c)});evidence(c)}
  if(!tree.childElementCount)add(tree,'p','No matching entries.')
  if(!detail.childElementCount)add(detail,'p','No evidence for this view yet. Run a selected case to capture outputs.')

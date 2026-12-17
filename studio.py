@@ -29,6 +29,7 @@ async def inspect(cfg):
             result={'items':items,'url':page.url,'groups':await scan(page,items)}
             rows=await flow_graph.snapshot(page,result['groups'])
             graph=await asyncio.to_thread(flow_graph.build,rows,result['groups'],[])
+            result['plan']=graph['plan']
             result['explorer']=flow_graph.html(graph)
             if cfg.nse:
                 result['dictionary']=dictionary

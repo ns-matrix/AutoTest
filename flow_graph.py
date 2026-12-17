@@ -20,7 +20,10 @@ TREE=r"""selectors=>{
     const id=e.id?'#'+CSS.escape(e.id):''
     const fallback=(parent?parent.css+' > ':'')+e.localName+':nth-of-type('+pos+')'
     const css=aliases.get(e)?.[0]||(id&&document.querySelectorAll(id).length===1?id:fallback)
-    const row={css,parent:parent?.css||null,tag:e.localName,classes:[...e.classList].slice(0,12),aliases:aliases.get(e)||[],role:e.getAttribute('role')||''}
+    const search=e.matches('input[type=search],input[role=searchbox],input[type=text],input:not([type])') && (e.type==='search'||e.getAttribute('role')==='searchbox'||/search/i.test(e.id+' '+e.placeholder))
+    const action=search?'search':e.matches('a[href]')&&/^https?:/.test(e.protocol)&&!e.getAttribute('href').startsWith('#')&&!e.hasAttribute('download')?'link':
+      e.matches('button,[role=button],[role=tab],a[href^="#"]')&&!e.disabled&&!(e.form&&e.type==='submit')&&!/delete|remove|logout|sign out|purchase|submit|pay|subscribe|order|save/i.test(e.innerText+' '+e.getAttribute('aria-label')+' '+e.id)?'click':'visible'
+    const row={action,css,parent:parent?.css||null,tag:e.localName,classes:[...e.classList].slice(0,12),aliases:aliases.get(e)||[],role:e.getAttribute('role')||''}
     nodes.set(e,row);rows.push(row)
  }
  for(const e of aliases.keys())add(e)
@@ -50,7 +53,7 @@ def build(rows,groups,cases):
         parent=registry.get(row.get('parent'),root)
         registry[css]=Node(css,parent=parent)
         alias.update({name:css for name in row.get('aliases',[])})
-        graph.add_node(css,tag=row['tag'],classes=row['classes'],role=row['role'])
+        graph.add_node(css,action=row.get('action','visible'),tag=row['tag'],classes=row['classes'],role=row['role'])
         if parent is not root:
             graph.add_edge(parent.name,css,kind='contains')
     def node(css):
@@ -89,6 +92,7 @@ def build(rows,groups,cases):
                            case=case['id'],via=item['via'])
     for item in plan:
         src=item['source']
+        item['action']=graph.nodes[src].get('action','visible')
         item['attempted']=src in executed
         if item['target']=='Discover at runtime':
             match=next(((b,d) for _,b,d in graph.out_edges(src,data=True) if d['kind']=='observed'),None)
