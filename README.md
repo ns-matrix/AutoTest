@@ -3,6 +3,10 @@
 <p align="center"><strong>Playwright-powered QA automation and evidence reporting</strong></p>
 <p align="center"><a href="https://github.com/ns-matrix/AutoTest">Source</a> · <a href="https://github.com/ns-matrix/AutoTest/issues">Issues</a> · <a href="https://github.com/ns-matrix/AutoTest/actions">Actions</a></p>
 
+**New** · [Offline setup, clock checks, logs and per-case replay](OFFLINE.md)
+
+**NSE India** · [Website QA profile and selector dictionary](skills/nse-website-qa/SKILL.md)
+
 ## Overview
 
 Experimental local website testing workspace using Python, FastAPI and Playwright, with optional OpenAI-compatible model integration.
@@ -47,7 +51,11 @@ Unified reporting patch: missing image paths no longer crash vision review; case
 Optional highlighted full-page captures, independent OpenAI-compatible vision endpoint/model/key, per-case image captions, and basic input/submit grouping. Automatic discovery is bounded to 100 elements per state; interaction planning remains restricted to supported read-only actions. Manual grouping is heuristic. Browser and live model integration require local verification. API correlation is not proof of causality. PDF uses browser printing.
 
 ## Studio update
-Four dashboard views: test workspace, LLM playground, live activity, reports and replay. Chat uses OpenAI-compatible chat completions. Logs include bounded model messages and omit image payloads; logs may still contain sensitive site data. Use only approved endpoints. Selector mode automatically plans supported interactions within selected regions when authorized. Manual mode records actions; replay of redacted manual inputs is still blocked. Regression compares action/selector occurrences and verdicts, not complete visual or API diffs. Model planning remains limited to tabs and search fields. Live Windows, external model and PDF appearance not verified. Existing reports can be copied into reports/ for history, if they contain result.json. 
+Four dashboard views: test workspace, LLM playground, live activity, reports and replay. Chat uses OpenAI-compatible chat completions. Logs include bounded model messages and omit image payloads; logs may still contain sensitive site data. Use only approved endpoints. Selector mode automatically plans supported interactions within selected regions when authorized. Manual mode records actions; manual records can be loaded for review with fresh inputs. Regression compares action/selector occurrences and verdicts, not complete visual or API diffs. Model planning remains limited to tabs and search fields. Live Windows, external model and PDF appearance not verified. Existing reports can be copied into reports/ for history, if they contain result.json. 
 
 ## Component dependency upgrade
 Select one or more CSS containers, authorize safe interactions, and start selector testing. The engine discovers descendant controls and exercises bounded Previous/Next buttons, tabs/options and search inputs (sample value `test`). It preserves the selected container for screenshots and records changed DOM regions outside it. Changes are temporal observations, not proof of causality or correctness; automatic observation cases are inconclusive unless independently asserted. Arbitrary cards, canvas chart values, and generic custom widgets may require explicit workflow overrides. Replay retains the original action sequence and compares observed state differences; dynamic data can change normally. No pixel-level regression is claimed. Only use on authorized sites/test accounts. Model and browser settings remain in the existing dashboard.
+
+## API Scout
+
+See [API_SCOUT.md](API_SCOUT.md) for Studio integration, CLI, health reports, Postman export and offline installation.

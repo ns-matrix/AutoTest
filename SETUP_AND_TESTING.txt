@@ -1,0 +1,230 @@
+AutoTest Studio | CSS selector testing and replay
+=================================================
+
+Windows requirements
+- Python 3.12 x64 with pip, venv and the py launcher. Git for updates.
+- Chrome or Edge installed locally. A compatible Chromium executable can also
+  be specified in the workspace. No browser driver or Node.js required.
+- FastAPI >=0.115,<1, Uvicorn >=0.30,<1, Playwright >=1.48,<2,
+  HTTPX >=0.27,<1 and Pydantic >=2,<3. See requirements.txt.
+- Optional pytest for unit tests. Optional approved OpenAI-compatible endpoint
+  for model planning and commentary. Clear the model URL for browser-only QA.
+
+Connected Windows CMD (from the repository folder)
+git fetch origin
+git switch feature/offline-case-replay
+git pull --ff-only origin feature/offline-case-replay
+py -3.12 -m venv .venv
+call .venv\Scripts\activate.bat
+python -m pip install -r requirements.txt
+python -m pip install pytest
+python -m pytest -q test_workflow.py
+set "AUTOTEST_BROWSER=C:\Program Files\Google\Chrome\Application\chrome.exe"
+python test_selector_browser.py
+python -m uvicorn app:app --host 127.0.0.1 --port 3030
+
+Use the actual browser path for the optional smoke test. It uses port 3857.
+Open http://127.0.0.1:3030 for Studio.
+
+Air-gapped installation
+Run PREPARE_OFFLINE.cmd on a matching connected Windows staging machine.
+Transfer source, wheelhouse and approved browser installer. For optional unit
+testing download pytest and dependencies separately into the wheelhouse.
+On the isolated workstation, set approved hosts and run the offline launcher.
+set "AUTOTEST_HOSTS=qa.internal,model.internal"
+RUN_OFFLINE.cmd
+See OFFLINE.md for isolation limitations. Keep reports private. Use only
+authorized test systems with synthetic data and verify network isolation.
+
+How to run
+1. Enter the site URL. Choose Selector testing. Inspect or pick a selector.
+2. In Test a connection, enter A (for example #open) and optionally B (#next).
+   Choose Click button and Enabled. Add test case. To inspect unknown changes,
+   leave B empty. The observed changes are candidates, not proof of causation.
+3. For search use A=#search, Search and press Enter, a test query, B=#results,
+   Changed and optionally expected text. For a separate search button, add
+   a Fill input step first and then a Click button step with the results as B.
+4. For a link use A=a#details and Inspect link and return. Optionally set B
+   to a destination heading with expected text. The report includes a linked
+   screenshot, final URL, title, text excerpt and HTTP status when available.
+   Back navigation may reset unsaved state. Redirects need an assertion.
+5. Authorize interactions and start. Disable automatic discovery to run only
+   explicit steps. Broad discovery limits automatic clicks to selected types.
+   Do not use destructive controls. Use explicit cases for custom buttons.
+6. Open Live activity or Reports & replay. Expand Test cases and use the
+   right-side Replay button. HTML report links require the running local
+   server. Review prerequisite actions, authorize in Test workspace, re-enter
+   input values, then Play. Select Show Chromium to watch. Earlier actions
+   can repeat side effects. Manual groups open for review before execution.
+7. Review reports/<run-id>/index.html and result.json. Assertions determine
+   verdicts. Detection samples a bounded set of DOM nodes, so slow updates,
+   canvas content, iframes and closed shadow roots can need custom tests.
+
+REPORT ANALYSIS AND RETESTS
+No extra runtime packages. From Test workspace, enter the report container
+in Report region (for example #holdings or table.daily). Set the timezone
+offset and tolerance under Advanced functional overrides > Clock check
+settings. IST uses 330. Select a precise report region without private data.
+If the report appears only after an action, add that action before starting.
+Use the explicit clock action for a timestamp that must match the system.
+
+Each run creates index.html, analysis.html, analysis.json and result.json.
+Open Reports & replay > Data analysis. Use Replay on a case or choose
+Review and replay > All recorded actions for a full retest. Keep earlier
+report folders. New independent Start test runs start a new comparison group.
+Original and previous links connect the versions. While Studio is running,
+the analysis footer lists available runs in the same group.
+
+The comparison counts visible table rows, list items, cards or text lines
+in that order. Only rendered records are included. Pagination and virtual
+scrolling can hide rows. Comparisons sample the first 100 records, up to
+500 characters each. Value edits appear as removed and added records.
+Changes following an action are observations, not proof of causation.
+The report region takes precedence over individual outputs. Link inspection
+uses destination content when the requested region is absent.
+
+Automatic timestamp observations scan time elements and the first 6000
+characters of region text, up to 20 distinct matches. Use ISO dates or
+day-first DD/MM/YYYY or DD-MM-YYYY and numeric times. A time without a date
+uses the nearest day. Day differences are signed calendar days. Historical
+report dates do not fail an assertion by themselves. Use current-time
+discovery only for pages where those fields represent the present.
+
+An optional local chat model can suggest test titles, objectives and plans.
+During analysis it can request read_case, read_values, read_times and
+compare_values via bounded JSON messages. No tool executes model code.
+Only enable the model on approved data. Samples, logs and screenshots can
+include private information. Clear the LLM URL for deterministic analysis.
+For the additional checks with AUTOTEST_BROWSER set, run
+python -m pytest -q test_analysis.py test_workflow.py
+
+CAROUSEL EVIDENCE AND SELENIUM REPLAY
+Playwright is the default engine. Selenium is included in requirements.txt.
+For an isolated PC, rebuild the wheelhouse on the connected machine.
+ChromeDriver is a separate executable. Use a locally approved ChromeDriver
+matching your installed Chrome build and architecture. Set the following
+in the same CMD window before starting Studio, using your real paths.
+
+set "AUTOTEST_CHROMEDRIVER=C:\Tools\ChromeDriver\chromedriver.exe"
+set "AUTOTEST_BROWSER=C:\Program Files\Google\Chrome\Application\chrome.exe"
+python -m pytest -q test_controls.py
+python -m uvicorn app:app --host 127.0.0.1 --port 3030
+
+AUTOTEST_BROWSER is used by the tests. For Selenium replay specify Chrome
+in the Studio browser path field. Choose Selenium input + Playwright evidence
+in Reports & replay. ChromeDriver supplies clicks, fills and key presses.
+Playwright handles navigation, assertions, network observations and screenshots.
+Use Playwright for complex keyboard shortcuts and non-CSS locators. Offline
+mode requires network isolation outside the app. Selenium uses a fresh Chrome
+session with a different service-worker policy. No driver is downloaded by Studio.
+
+A saved plan with navigate + visible cannot replay a button click.
+Use Reports & replay > Review and replay > Load selectors for a new functional
+test. Review the queue, check automatic discovery, authorize interactions and
+start. Select the smallest container enclosing both arrows. Paired Next and
+Previous controls are tested separately, up to eight per container. The test
+checks position and active state. Autoplay can affect results. Use an explicit
+output assertion for a specific expected slide. Disabled controls are skipped.
+Inspect the highlighted target image, before/after pair and numbered steps.
+
+The model can add one note per recorded step. The actual step log is preserved.
+If vision returns HTTP 429, Studio stops additional vision requests in the run.
+Review local screenshots and retry after the provider rate limit resets.
+Legacy /api/extension/next polling is answered as idle. Disable the unused
+extension in your browser to stop the requests and transmission of tab URLs.
+
+BEAUTIFUL SOUP 4 | ELEMENT GROUPS
+Install requirements.txt again. The beautifulsoup4 package includes its
+Soup Sieve dependency. Rebuild the offline wheelhouse before transfer.
+Use Selector testing > Auto-detect elements > Element groups.
+- Expand a form, toolbar, tab list, carousel, navigation area or section.
+- Queue group adds its discovered selectors for visibility checks and turns
+  off automatic discovery. Existing explicit steps are kept. Review the
+  queue before starting. The queue supports up to 100 selectors.
+- Choose a relationship button to fill Source A and Output B. Review the
+  action, condition and input. Add test case, authorize and run.
+- Use the execution report to see declared targets and observed differences.
+  structure.json contains the initial map. result.json includes case evidence.
+- HTML associations indicate intended relationships. A changed output can
+  also be caused by timers or unrelated events. Explicit assertions control
+  verdicts. Relationships are supplied to the configured model when enabled.
+- Discovery uses up to 300 visible browser candidates in the rendered main
+  document and 12 linked targets per control. Large documents above four
+  million characters fall back to browser-only testing. Duplicate target
+  IDs are ignored. Scripts, closed shadow roots and frame internals may
+  require explicit selectors. Use the narrowest appropriate page region.
+
+
+DYNAMIC NODE DISCOVERY AND LOGS
+Use Inspect NSE homepage or enter another authorized URL and Auto-detect
+elements. Expand Element groups and choose Use source. Enter a test query
+and select Fill input (typeahead) or Search (Enter). Leave B blank to
+discover changes. Add the case and authorize only the intended actions.
+Use an explicit B and expectation on the next run for a functional verdict.
+Previously saved NSE plans can still replay. The new dashboard does not
+preload a test sequence. Export node map saves the scanned CSS dictionary.
+
+structure.json describes markup. connections.json records case-linked
+changes. The browser observes a bounded window around each action, with
+up to 2500 initial node snapshots, 150 mutation targets and five ranked
+candidates. A missing prior snapshot does not imply a newly created node.
+Only the first three visible changes receive individual proof images.
+Navigation, late responses, frames and shadow roots can need separate tests.
+
+Open /logs for recent Studio events or a run. Studio keeps 1500 recent
+events in memory. Saved runs retain events.json. Filters cover model input
+and final replies, functions, replay and errors. Image payloads are omitted,
+long messages truncated and common credentials masked. Logs may contain
+sensitive DOM text. Restrict access to the machine and report directory.
+
+DOM explorer and live dashboard
+Refresh requirements.txt dependencies with python -m pip install -r requirements.txt.
+For offline use rerun PREPARE_OFFLINE.cmd on the staging machine and transfer the
+updated bundle. Beautiful Soup and lxml read markup. AnyTree tracks ancestry.
+NetworkX models directed relationships. SVG rendering needs no CDN.
+
+Auto-detect elements opens a searchable initial tree (up to 1800 nodes,
+1200 selector lookups). Run an approved action, then open graph.html beside
+the report. Inspect Relationships, Test plan and Case evidence. graph.json
+is the machine-readable copy. Plans are suggestions. Containment, declared
+links and changes after an action do not prove JavaScript causality.
+For a search test, enter a known query and specify the results selector
+and expected text. Check the highlighted source and changed results,
+then replay with the same input. A changing ticker alone must not pass it.
+Use /logs to search, pause or resume the combined stream or choose a run.
+
+Batch selection
+Choose Auto-detect elements. In Test plan, tick cases, Select all, or use
+Select filtered to add matching cases. Clear selection resets all checks.
+Click Use selected cases, review actions, enter a shared search term when
+requested, authorize interactions and click Run selected cases.
+This runs up to 300 cases in order plus the page load. It ignores the
+manual queue, extra selectors, report region and automatic discovery.
+Review the actions before testing. Heuristics cannot identify all side
+effects. For clicks and searches with a target the default check requires
+a visible changed output. Expand Manual connection test for custom checks.
+New graph reports served from Studio can also send selections back for
+review. Rescan if the URL needs query parameters or the page has changed.
+
+Selected area and API testing
+Enter a container CSS selector, enable automatic discovery and authorize
+interactions. Choose a non-sensitive automatic search input if desired.
+Discovery inspects up to 10 matches per selector and 300 visible controls,
+prioritizing search fields and buttons (up to 40 fallback cases). Search
+fields are filled first. Recognized search controls can be clicked. Use
+a manual search case for an explicit Enter key and expected result.
+Unrecognized buttons and form submits get visibility checks by default.
+Observations alone cannot prove the correct result appeared.
+
+Open API testing & Postman export to check page-load traffic for 1–30
+seconds or run UI cases to capture requests during their actions.
+Use API tests & Postman from the completed run or history. Playwright
+network events cover browser-context fetch/XHR including new tabs.
+No extra API requests are sent. Unvisited flows are outside coverage.
+api.json retains the existing response inventory. api_checks.json and
+api.html show HTTP outcomes separately from UI verdicts and attribute
+requests to the active case at start. The local clock minus HTTP Date
+is approximate, subject to network delay, caching and timestamp precision.
+Import postman_collection.json into Postman. Review URL paths for private
+data and restore any placeholders, auth, headers and bodies locally.
+Never run a collection containing writes without reviewing side effects.

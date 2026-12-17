@@ -1,0 +1,206 @@
+{
+  "items": [
+    {
+      "key": "GET http://127.0.0.1:8099/ok",
+      "host": "http://127.0.0.1:8099",
+      "path": "/ok",
+      "method": "GET",
+      "sources": [
+        "browser",
+        "sample"
+      ],
+      "query": [],
+      "samples": [
+        {
+          "status": 200,
+          "time": "2026-12-17T10:40:10.826245+00:00"
+        },
+        {
+          "status": 200,
+          "ms": 8.71,
+          "size": 12,
+          "ttfb": 8,
+          "time": "2026-12-17T10:40:12.988749+00:00",
+          "delta": 0.997,
+          "schema": {
+            "value": "int"
+          },
+          "type": "application/json"
+        }
+      ],
+      "issues": [
+        "No cache policy",
+        "No nosniff header",
+        "Plain HTTP"
+      ],
+      "state": "Healthy",
+      "latency": {
+        "min": 8.71,
+        "avg": 8.71,
+        "std": 0.0,
+        "p50": 8.71,
+        "p95": 8.71,
+        "p99": 8.71
+      },
+      "codes": {
+        "200": 2
+      },
+      "rate": 100.0
+    },
+    {
+      "key": "GET http://127.0.0.1:8099/slow",
+      "host": "http://127.0.0.1:8099",
+      "path": "/slow",
+      "method": "GET",
+      "sources": [
+        "browser",
+        "sample"
+      ],
+      "query": [],
+      "samples": [
+        {
+          "status": 200,
+          "time": "2026-12-17T10:40:10.828274+00:00"
+        },
+        {
+          "status": 200,
+          "ms": 1102.89,
+          "size": 12,
+          "ttfb": 1102,
+          "time": "2026-12-17T10:40:13.197976+00:00",
+          "delta": 0.3,
+          "schema": {
+            "value": "int"
+          },
+          "type": "application/json"
+        }
+      ],
+      "issues": [
+        "No cache policy",
+        "No nosniff header",
+        "Plain HTTP"
+      ],
+      "state": "Degraded",
+      "latency": {
+        "min": 1102.89,
+        "avg": 1102.89,
+        "std": 0.0,
+        "p50": 1102.89,
+        "p95": 1102.89,
+        "p99": 1102.89
+      },
+      "codes": {
+        "200": 2
+      },
+      "rate": 100.0
+    },
+    {
+      "key": "GET http://127.0.0.1:8099/auth",
+      "host": "http://127.0.0.1:8099",
+      "path": "/auth",
+      "method": "GET",
+      "sources": [
+        "browser",
+        "sample"
+      ],
+      "query": [],
+      "samples": [
+        {
+          "status": 401,
+          "time": "2026-12-17T10:40:10.829593+00:00"
+        },
+        {
+          "status": 401,
+          "ms": 2.46,
+          "size": 12,
+          "ttfb": 2,
+          "time": "2026-12-17T10:40:14.501438+00:00",
+          "delta": 0.503,
+          "schema": {
+            "value": "int"
+          },
+          "type": "application/json"
+        }
+      ],
+      "issues": [
+        "No cache policy",
+        "No nosniff header",
+        "Plain HTTP"
+      ],
+      "state": "Auth-required",
+      "latency": {
+        "min": 2.46,
+        "avg": 2.46,
+        "std": 0.0,
+        "p50": 2.46,
+        "p95": 2.46,
+        "p99": 2.46
+      },
+      "codes": {
+        "401": 2
+      },
+      "rate": 0.0
+    },
+    {
+      "key": "GET http://127.0.0.1:8099/broken",
+      "host": "http://127.0.0.1:8099",
+      "path": "/broken",
+      "method": "GET",
+      "sources": [
+        "browser",
+        "sample"
+      ],
+      "query": [],
+      "samples": [
+        {
+          "status": 500,
+          "time": "2026-12-17T10:40:10.830708+00:00"
+        },
+        {
+          "status": 500,
+          "ms": 2.19,
+          "size": 12,
+          "ttfb": 2,
+          "time": "2026-12-17T10:40:14.704391+00:00",
+          "delta": 0.706,
+          "schema": {
+            "value": "int"
+          },
+          "type": "application/json"
+        }
+      ],
+      "issues": [
+        "No cache policy",
+        "No nosniff header",
+        "Plain HTTP"
+      ],
+      "state": "Failing",
+      "latency": {
+        "min": 2.19,
+        "avg": 2.19,
+        "std": 0.0,
+        "p50": 2.19,
+        "p95": 2.19,
+        "p99": 2.19
+      },
+      "codes": {
+        "500": 2
+      },
+      "rate": 0.0
+    }
+  ],
+  "counts": {
+    "Healthy": 1,
+    "Degraded": 1,
+    "Auth-required": 1,
+    "Failing": 1
+  },
+  "limit": 1000,
+  "score": 50,
+  "time": "2026-12-17T10:40:14.929341+00:00",
+  "diff": {},
+  "target": "http://127.0.0.1:8099",
+  "duration": 4.74,
+  "avg95": 279.1,
+  "healthy_pct": 25.0
+}

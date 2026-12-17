@@ -1,0 +1,49 @@
+# API Scout for AutoTest
+
+Only scan systems you own or are authorized to test.
+
+Use Python 3.12 (the host application uses 3.12 syntax). In the activated AutoTest virtual environment run
+
+    python -m pip install -r requirements.lock
+    python -m pip install --no-build-isolation .
+    python -m playwright install chromium
+    python -m uvicorn app:app --host 127.0.0.1 --port 3030
+
+Open API testing & Postman export in Studio, run a page test and open API tests & Postman → API Scout analytics. Studio analyzes existing traffic without sending extra requests. Normal AutoTest workflows have their own settings and are outside the Scout CLI network policy. The standalone CLI has no LLM dependency.
+
+## CLI and local demo
+
+    python examples/mock.py
+
+In another terminal in the same environment
+
+    apiscout scan http://127.0.0.1:8099 --runs 2 --window 3 --out demo --offline-check
+    apiscout offline-check --out demo
+    apiscout import-har examples/demo.har --out imported
+    apiscout report imported
+    apiscout scan https://example.invalid --spec local-openapi.yaml --spec-only --out contract
+    apiscout scan http://127.0.0.1:8099 --baseline demo/report.json --out comparison --config config.yaml
+
+Open report.html directly. Keep its directory for CSV, Markdown, JSON and Postman downloads. Use new directories to avoid mixing scans. Report regeneration reads report.json. Import postman/collection.json and postman/environment.json, select the environment and restore necessary variables and headers. Authorization is disabled by default. Review each request before sending, especially writes. The collection is validated locally with the official Postman v2.1 draft-07 schema from https://schema.postman.com/collection/json/v2.1.0/draft-07/collection.json .
+
+## Scope and measurements
+
+One page, one scroll, exact HTTP(S) origin including scheme and port. No crawling, hidden route probing, JS mining, GraphQL introspection or automated login. Choose the final URL directly. Redirects, WebSockets, service workers and non-read methods are blocked in the standalone scan. Page initialization can still issue GET requests. Use controlled test systems. Browser interception can affect timing and streaming. The CLI samples only observed fetch/XHR GET, HEAD and OPTIONS, serially up to five requests per second by default. The rate applies to resampling, not native page load. Five extra samples per normalized method/path by default. Use --runs 0 to disable extra calls. Retry delays over 60 seconds stop sampling. Browser captures and additional samples both contribute to status counts. The sanitized HAR uses zero as an unavailable duration and excludes bodies and headers. HAR import processes supplied HTTP entries including static assets. Local spec paths are documentation only and are never requested.
+
+For authenticated HTTP resampling use --auth-file examples/auth.yaml with SCOUT_TOKEN set outside the repository. Exact origin required. Supported types are bearer, api-key (X-API-Key), and basic (username:password in the environment variable). Browser discovery is anonymous. No stored credentials or auth in generated collections. Sensitive values could still occur in path names, query keys or field names. Inspect artifacts before sharing.
+
+Nearest-rank percentiles, population standard deviation and HTTP 2xx or 304 success. All 401/403 is auth-required. A mix of successes and failures or p95 above slow_ms is degraded. Healthy earns 100, degraded 50 and failing 0. Other states are excluded. The mean is the score. HTTP Date difference includes network delay and cache effects. TTFB approximates time to response headers. Bodies over 1 MiB are sampled only up to the next chunk. Schema comparison covers top-level keys and types. Findings are review hints. This is not exhaustive service coverage.
+
+## Air-gap preparation
+
+On a connected staging machine matching the target OS, architecture and Python version, in a clean virtual environment use make bundle on Linux. On Windows PowerShell use
+
+    python -m pip download --only-binary=:all: -r requirements.lock -d vendor/wheels
+    python -m pip install -r requirements.lock
+    python -m pip wheel --no-deps --no-build-isolation -w vendor/wheels .
+    $env:PLAYWRIGHT_BROWSERS_PATH="$PWD\vendor\browsers"
+    python -m playwright install chromium
+
+Transfer the repository including vendor. Run sh install_offline.sh or .\install_offline.ps1 and activate .venv. Set PLAYWRIGHT_BROWSERS_PATH to the absolute vendor/browsers directory in each new shell. Provision system Chromium libraries separately. For a missing browser set AUTOTEST_BROWSER to a compatible installed Chromium executable. Use import-har or --spec-only if browser launch is unavailable. For TLS errors install the internal CA in the appropriate trust stores. Do not disable certificate checks.
+
+Use an external default-deny firewall allowing only the target for actual isolation. The offline check reads network.json and fails on blocked attempts or navigation errors. It is a routing diagnostic, not proof of zero OS or browser background traffic. Browserless modes do not generate that file. Keep the database-free output directory private.

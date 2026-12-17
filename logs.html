@@ -1,0 +1,90 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AutoTest • Logs</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 system-ui;background:#f2f6f8;color:#193049;margin:0}main{max-width:1080px;margin:auto;padding:24px}
+header{position:sticky;top:0;background:#f2f6f8;padding:12px 0}h1{margin:8px 0}a{color:#066b67}
+nav,form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+button,select,input{border:1px solid #cad7e0;border-radius:8px;padding:10px;background:white;color:inherit;max-width:100%}
+button{cursor:pointer}button.active{background:#105b5d;color:white}select{flex:2}input{flex:1}
+article{background:white;border-left:4px solid #158375;margin:8px 0;padding:15px;border-radius:6px}
+article.bad{border-color:#c94b35}small{color:#4a657c}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0;font:14px/1.6 system-ui}
+
+html,body{height:100%;margin:0}main{display:flex;flex-direction:column;max-width:1360px;height:100%;padding:12px}
+header{position:static;padding:0}#entries{overflow:auto;flex:1;min-height:120px}
+#counts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}#counts b{background:#deebf1;padding:7px 12px;border-radius:7px;font-size:13px}
+article{display:grid;grid-template-columns:190px 1fr;gap:10px;margin:4px 0;padding:12px}
+pre{margin:0}h1{font-size:21px}#connection{float:right;color:#067266}small{white-space:pre-line}
+@media(max-width:640px){article{display:block}button,input,select{font-size:12px;padding:6px}}
+</style>
+<main><header><strong id="connection">Connecting…</strong><a id="home" href="/">← Studio</a><h1>Live activity</h1><div id="counts"></div>
+<form onsubmit="return false"><select id="session"></select><input id="filter" placeholder="Search by case, action or text"><button type="button" id="pause">Pause</button></form>
+<nav><button class="active">Whole program</button><button>LLM input & output</button><button>Functions & Playwright</button><button>Replay</button><button>Errors</button></nav><small id="statusLine"></small></header>
+<div id="entries"></div></main>
+<script>
+let events=[],mode=0,version=0
+const tabs=[...document.querySelectorAll('nav button')]
+const field=document.querySelector('#filter'),box=document.querySelector('#entries'),run=document.querySelector('#session')
+function pretty(v){
+ try{const x=JSON.parse(v)
+ if(Array.isArray(x)&&x.every(m=>m.role))return x.map(m=>m.role.toUpperCase()+'\n'+pretty(m.content)).join('\n\n')
+ return JSON.stringify(x,null,2)
+ }catch{return String(v)}
+}
+function draw(){
+ box.replaceChildren()
+ const cards=document.querySelector('#counts');cards.replaceChildren()
+ for(const [title,total] of [['Events',events.length],['Model replies',events.filter(x=>x.role==='LLM output').length],['Actions',events.filter(x=>x.role==='Playwright').length],['API calls',events.filter(x=>x.role==='API').length],['Failed cases',events.filter(x=>x.role==='Result'&&x.content.startsWith('FAILED')).length]]){
+   const card=document.createElement('b');card.textContent=title+' · '+total;cards.append(card)
+ }
+ const list=events.filter(x=>[true,/LLM|Vision|Review|model|Evidence tool/i.test(x.role),/Playwright|Function|API|Graph|Result|Discovery|Structure|Clock|Evidence|Network/i.test(x.role),x.role==='Replay'||x.replay,/error|fail|unavailable|429/i.test(x.role+' '+x.content)][mode]&&JSON.stringify(x).toLowerCase().includes(field.value.toLowerCase()))
+ document.querySelector('#statusLine').textContent=list.length+' of '+events.length+' events · Local time · Image payloads omitted'
+ for(const x of list.slice().reverse()){
+   const row=document.createElement('article'),meta=document.createElement('small'),body=document.createElement('pre')
+   if(/error|fail|429/i.test(x.role+' '+x.content))row.className='bad'
+   meta.textContent=[x.time.includes('T')?new Date(x.time).toLocaleString():x.time,x.run||run.value,x.case,x.role].filter(Boolean).join(' · ')
+   const content=pretty(x.content)
+   body.textContent=content;row.append(meta)
+   if(content.length>340){
+     const more=document.createElement('details'),title=document.createElement('summary')
+     title.textContent=content.slice(0,125)+'…';more.append(title,body);row.append(more)
+   }else row.append(body)
+   box.append(row)
+ }
+}
+
+const params=new URLSearchParams(location.search),state=document.querySelector('#connection'),pause=document.querySelector('#pause')
+if(params.has('embed'))document.querySelector('#home').hidden=true
+let paused=false,feed=[],source=new EventSource('/live-events')
+function show(){
+ if(paused)return
+ if(run.value==='studio'||!run.value)events=feed
+ draw()
+}
+source.onopen=()=>state.textContent='● Live'
+source.onerror=()=>state.textContent='Reconnecting…'
+source.onmessage=e=>{
+ const batch=JSON.parse(e.data)
+ if(batch[0]?.seq<=feed.at(-1)?.seq)feed=[]
+ feed=feed.concat(batch).slice(-1500)
+ for(const x of batch)if(x.run&&x.run!=='Studio'&&![...run.options].some(o=>o.value===x.run))run.add(new Option(x.run,x.run))
+ if(run.value==='studio'||!run.value)show()
+ else if(batch.some(x=>x.run===run.value))loadEvents()
+}
+async function loadEvents(){
+ const id=++version
+ if(run.value==='studio'){show();return}
+ const response=await fetch('/activity/'+run.value,{cache:'no-store'})
+ if(!response.ok)return
+ const data=await response.json()
+ if(version===id&&!paused){events=data;draw()}
+}
+pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Resume':'Pause';if(!paused)loadEvents()}
+tabs.forEach((t,i)=>t.onclick=()=>{mode=i;tabs.forEach(b=>b.classList.toggle('active',b===t));draw()})
+run.onchange=()=>{paused=false;pause.textContent='Pause';loadEvents()};field.oninput=draw
+run.add(new Option('All live logs','studio'))
+fetch('/activity').then(r=>r.json()).then(list=>{
+ for(const x of list)if(![...run.options].some(o=>o.value===x.id))run.add(new Option(x.title,x.id))
+ if(list.some(x=>x.id===params.get('run')))run.value=params.get('run')
+ loadEvents()
+})
+</script>
