@@ -1,24 +1,16 @@
 ---
 name: nse-website-qa
-description: Use AutoTest Studio to inspect NSE India web pages, map rendered controls and CSS classes, verify market widgets, and compare evidence across authorized runs.
+description: Discover live DOM nodes and CSS relationships for AutoTest Studio on NSE India or another authorized page. Use for search, controls, linked results and repeatable evidence.
 ---
 
-# NSE India website QA
+# Discover relationships from the current page
 
-Use the repository's AutoTest Studio with the NSE India profile. The entry point is https://www.nseindia.in/. The other supported hosts are nseindia.in, www.nseindia.com and nseindia.com over HTTPS. Inspect only authorized public pages. Do not sign in, submit orders, bypass access restrictions or exercise other transactional controls.
+Start from the supplied URL. Use Inspect NSE homepage for the NSE shortcut or Auto-detect elements for another page. Never assume that a specific menu, CSS class or test sequence exists. Stop and report the navigation failure if the document is inaccessible. Do not treat an access challenge as website content.
 
-1. Start Studio according to SETUP_AND_TESTING.txt. Set the Chrome executable and clear the model endpoint for deterministic-only testing when needed.
-2. Expand **NSE India · Website QA**. Scan the homepage or paste a specific NSE page and scan the entered URL. Wait for the rendered selector dictionary. A challenge page, blocked response or missing group is a coverage gap. Stop if the website denies access.
-3. Download nse-selectors.json. Each entry includes a CSS selector, tag, ID, class list, parent, test group and check type. Review positional selectors after layout changes. Use Auto-detect elements for the separate Beautiful Soup relationship map.
-4. Review the defaults. Add the desired interaction checks explicitly, load the queue, verify test input and authorize interactions only when approved. Start the run. Limit the plan to 100 cases. Rescan each page separately.
-5. Inspect index.html for actions, proof images, API observations and test results. Inspect analysis.html for sampled records and timestamps. Use Reports & replay for an existing baseline. Re-enter search text on replay. Scan again if a control or URL has changed.
+Use the rendered page and Beautiful Soup groups. For each control retain its label, tag, unique selector, classes, immediate parent, semantic group and declared edges. Prefer unique IDs, data attributes and stable labels to positional paths. Use Export node map for the actual page dictionary. Inspect duplicate matches before interacting.
 
-## Interpret the evidence
+Use only authorized test inputs. Choose the control as Source A. Leave Output B empty to discover results through runtime observation. Choose Fill for typeahead and Search for Enter. For a separate search button, add the field and button as two steps. Review the queue and disable additional automatic actions if testing just the selected steps.
 
-- Market breadth checks whether advances, declines and unchanged sum to the displayed traded count. Investigate mismatches during streaming updates with a second sample.
-- Turnover checks for a rendered row with a numeric volume. Quotes check for a displayed NIFTY 50 price. Neither confirms exchange data accuracy.
-- Published IST timestamps measure drift from the system clock. Historical and closed-market data can legitimately differ. Freshness needs an explicit requirement.
-- Search verifies input retention and an associated output's visibility if declared. Verify a particular result using an explicit text assertion.
-- Carousel checks observe movement or active state. Autoplay can affect these results. Period tabs with an associated panel check its visibility. Other period controls are visibility-only.
-- Selected same-origin public links use the destination and return workflow. Other controls remain visibility-only until a reviewed action and expected outcome are provided.
-- Treat unrecognized values as inconclusive. Record missing features separately. Never infer that an untested control passed.
+Read the A screenshot and each candidate B's selector, values, visibility and proof image. Distinguish declared links from runtime observations. Streaming tickers, animation and unrelated mutations can change concurrently. Do not assert causality. With no expected output, keep the outcome inconclusive. Confirm an expected selector and condition in a new case before claiming functional success.
+
+Use Activity logs for model requests, function calls, replay and program events. Compare saved reports and use replay for the same recorded actions. Do not send confidential page data to an unapproved model. Report missing evidence and unavailable checks.

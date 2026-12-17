@@ -1,3 +1,4 @@
+import runtime_links
 from nse_profile import validate_target, verify_data
 from structure import scan as scan_structure, index as structure_index, sample, measure
 from controls import DisabledControl, arrows, mark, movement, POSITION, start_driver, dispatch
@@ -112,6 +113,7 @@ async def execute(rid,cfg):
     outcome="error"
     run.update(started=stamp(),atomic=not cfg.manual,run_id=rid)
     run.setdefault('root_id',rid)
+    if run.get('baseline'): log('Replay','Restoring '+run['baseline']+' · '+run['engine'])
     log('System','Run started '+rid+' · '+cfg.mode)
     try:
         async with async_playwright() as pw:
@@ -169,6 +171,7 @@ async def execute(rid,cfg):
                     if s.action=='visible' and not s.title:
                         c['title']='Verify visibility of selected element'
                         c['expected']='Element is visible'
+                    watching=False
                     linked_before=None
                     if s.selector in connections:
                         c['structure']=connections[s.selector]
@@ -220,6 +223,10 @@ async def execute(rid,cfg):
                                 if s.action=='link':
                                     await visit(page,loc,s,c,d,i,safe_url,driver)
                                 else:
+                                    try:
+                                        await runtime_links.begin(page,s.selector,c,d,i)
+                                        watching=True
+                                    except Exception as exc: log('Function','Observer unavailable · '+type(exc).__name__)
                                     prior=await state(page,s.expected_selector) if s.expected_selector and s.condition=='changed' else None
                                     if s.direction:
                                         root=page.locator(s.evidence_selector)
@@ -258,6 +265,9 @@ async def execute(rid,cfg):
                             count=sum(x['changed'] for x in c['linked_outputs'])
                             c['steps'].append(f'Compare declared outputs · {count} of {len(linked_before)} changed')
                         except Exception: log('Structure','Could not read final linked state')
+                    if watching:
+                        try: await runtime_links.finish(page,c,d,i)
+                        except Exception as exc: log('Function','Observation interrupted · '+type(exc).__name__)
                     if c['status']=='FAILED':
                         try:
                             await page.screenshot(path=str(d/f'{i}-failure.jpg'),timeout=3000)
@@ -297,6 +307,7 @@ async def execute(rid,cfg):
                     c['purpose']='Check '+(s.expected_selector or s.selector or run['url'])+' · '+c['expected']
                     await collect(page,s,c,d,i,s.data_offset,s.data_tolerance)
                     c['duration_ms']=round(1000*(time.monotonic()-tick))
+                    log('Function' if not run.get('baseline') else 'Replay',' · '.join(c['steps']))
                     run['cases'].append(c); run['done']=i; log('Result',c['status']+' '+c['reason']); c['ai']=await review(cfg,c); saved['title']=c['title']; run['reviewed']+=1; render(run,d)
                     if i==1:
                         try:
@@ -411,7 +422,7 @@ async def execute(rid,cfg):
                 except Exception:run['conclusion']='LLM conclusion unavailable; see recorded verdicts.'
             finally:
                 if not driver: await browser.close()
-    except Exception as e: outcome='error'; run['error']=str(e)[:1000]; run['conclusion']='Execution interrupted: '+str(e)[:300]+'; completed cases retained.'
+    except Exception as e: log('Error',str(e)[:700]); outcome='error'; run['error']=str(e)[:1000]; run['conclusion']='Execution interrupted: '+str(e)[:300]+'; completed cases retained.'
     finally:
         if driver:
             try: await asyncio.to_thread(driver.quit)
@@ -434,6 +445,7 @@ async def execute(rid,cfg):
         except Exception as exc:
             run['analysis_error']=type(exc).__name__
             log('Analysis',run['analysis_error'])
+        (d/'connections.json').write_text(json.dumps([dict(case=c['id'],source=c['selector'],outputs=c.get('linked_outputs',[])) for c in run['cases'] if c.get('linked_outputs')],indent=2),encoding='utf8')
         (d/'structure.json').write_text(json.dumps(run.get('groups',[]),indent=2),encoding='utf8')
         (d/'events.json').write_text(json.dumps(run.get('logs',[]),indent=2),encoding='utf8')
         (d/'plan.json').write_text(json.dumps(run.get('workflow',[]),indent=2),encoding='utf8')
@@ -542,3 +554,40 @@ logging.getLogger('uvicorn.access').addFilter(IgnoreExtensionPoll())
 @app.get('/api/extension/next')
 def extension_idle():
     return {'action':None,'command':None,'enabled':False}
+
+
+from studio_extra import recent_events
+
+@app.middleware('http')
+async def trace_requests(request,call_next):
+    path=request.url.path
+    if path not in ('/','/chat','/inspect','/pick','/run','/history') and not path.startswith(('/replay/','/stop/')):
+        return await call_next(request)
+    tick=time.monotonic()
+    try:
+        response=await call_next(request)
+    except Exception as exc:
+        log('Program error',path+' · '+type(exc).__name__)
+        raise
+    log('Program' if response.status_code<400 else 'Program error',
+        f'{request.method} {path} · HTTP {response.status_code} · {round((time.monotonic()-tick)*1000)} ms')
+    return response
+
+@app.get('/logs',response_class=HTMLResponse)
+def logs_page():
+    return (ROOT/'logs.html').read_text(encoding='utf8')
+
+@app.get('/activity')
+def activity_list():
+    live=[{'id':key,'title':'Running · '+key} for key,r in runs.items() if r['status']=='running']
+    return [{'id':'studio','title':'Studio · recent activity'}]+live+[
+        {'id':r['id'],'title':r['id']+' · '+r['url']} for r in history() if re.fullmatch('[a-f0-9]{12}',r['id'])]
+
+@app.get('/activity/{rid}')
+def events_for(rid:str):
+    if rid=='studio': return recent_events()
+    if not re.fullmatch('[a-f0-9]{12}',rid): raise HTTPException(404)
+    if rid in runs: return list(runs[rid].get('logs',[]))
+    path=REPORTS/rid/'events.json'
+    if not path.is_file(): raise HTTPException(404)
+    return json.loads(path.read_text(encoding='utf8'))

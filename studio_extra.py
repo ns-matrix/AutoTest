@@ -1,9 +1,27 @@
+from collections import deque
+from threading import Lock
 from workflow import stamp, check_url
 import contextvars, json, time, httpx, re
 active=contextvars.ContextVar('active',default=None)
+timeline=deque(maxlen=1500)
+timeline_lock=Lock()
+
+def recent_events():
+    with timeline_lock:
+        return list(timeline)
+
 def log(role,content):
- r=active.get()
- if r is not None:r.setdefault('logs',[]).append({'role':role,'content':str(content)[:12000],'time':stamp(),'case':r.get('case_id','')})
+    r=active.get()
+    value=str(content)
+    value=re.sub(r'(?i)bearer\s+[a-z0-9._~-]+','Bearer [redacted]',value)
+    value=re.sub(r'(?i)("?(?:password|api_key|access_token|secret)"?\s*[:=]\s*")[^"]*',r'\1[redacted]',value)
+    event=dict(role=role,content=value[:12000]+(' … [truncated]' if len(value)>12000 else ''),
+               time=stamp(),case=(r or {}).get('case_id',''),replay=bool((r or {}).get('baseline')))
+    if r is not None:
+        r.setdefault('logs',[]).append(event)
+    with timeline_lock:
+        timeline.append(dict(event,run=(r or {}).get('run_id','Studio')))
+
 def clean_reply(raw):
  if not isinstance(raw,str): raise ValueError('Empty model output')
  text=re.sub(r'<think>.*?</think>','',raw,flags=re.I|re.S).strip()
@@ -27,7 +45,14 @@ async def chat(cfg,messages,limit=1200):
  if not cfg.base_url: raise ValueError("LLM disabled")
  check_url(cfg.base_url)
  # Do not store image payloads or credentials in logs.
- log('LLM input',json.dumps(messages,default=str) if all(isinstance(m.get('content'),str) for m in messages) else 'Multimodal request (image payload omitted)')
+ safe=[]
+ for m in messages:
+  content=m.get('content')
+  if isinstance(content,list):
+   content=' '.join(str(part.get('text','[image omitted]')) for part in content if isinstance(part,dict))
+  safe.append(dict(role=m.get('role','message'),content=content))
+ log('Model',cfg.model)
+ log('LLM input',json.dumps(safe,ensure_ascii=False,default=str))
  try:
   async with httpx.AsyncClient(timeout=45,trust_env=False) as c:
    r=await c.post(cfg.base_url.rstrip('/')+'/chat/completions',headers={'Authorization':'Bearer '+cfg.api_key} if cfg.api_key else {},json={'model':cfg.model,'messages':messages,'max_tokens':limit,'temperature':0.1});r.raise_for_status();out=r.json()['choices'][0]['message']['content'];out=clean_reply(out);log('LLM output',out);return out

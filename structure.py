@@ -86,7 +86,7 @@ def parse(html, items):
             label=labels[key][0].get_text(' ',strip=True)
         if not label and node.find_parent('label'):
             label=node.find_parent('label').get_text(' ',strip=True)
-        groups[group]['controls'].append(dict(selector=sel,label=(label or item.get('label') or node.name)[:100],links=links))
+        groups[group]['controls'].append(dict(selector=sel,tag=node.name,classes=list(node.get('class',[])),parent=path(node.parent),label=(label or item.get('label') or node.name)[:100],links=links))
     return list(groups.values())
 
 def index(groups):

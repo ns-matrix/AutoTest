@@ -42,15 +42,10 @@ def test_profile(tmp_path,monkeypatch):
             assert sum(x['check']=='arrow' for x in items)==2
             assert {'breadth','turnover','query','timestamp','quotes','tab','destination'}<={x['check'] for x in items}
             assert not any(x['label']=='IPO' for x in items)
-            await page.set_content(Path('index.html').read_text(encoding='utf8'))
-            await page.route('**/inspect',lambda r:r.fulfill(json=dict(dictionary=items,url='https://www.nseindia.in/')))
-            await page.locator('#nsePanel summary').first.click()
-            await page.locator('#nseScan').click()
-            await page.locator('#nseActions').wait_for(timeout=4000)
-            await page.evaluate("document.querySelectorAll('#nseGroups input').forEach(x=>x.checked=true)")
-            await page.get_by_text('Load selected checks',exact=True).click()
-            steps=await page.evaluate("JSON.parse(document.querySelector('#s').value)")
-            assert len(steps)==len(items)
+            # Compatibility with previously saved NSE plans.
+            steps=[dict(selector=x['selector'],action=x['action'],nse_check=x['check'],nse_label=x.get('identity',''),
+                nse_path=x.get('path',''),direction=x.get('direction',''),evidence_selector=x.get('evidence_selector',''),
+                expected_selector=x.get('expected_selector',''),value='NIFTY' if x['check']=='query' else '') for x in items]
             await browser.close()
         cfg=app.Run(url='https://www.nseindia.in/',steps=steps,base_url='',mode='selector',allow_interactions=True,browser_path=os.environ['AUTOTEST_BROWSER'])
         rid=(await app.start(cfg))['id']

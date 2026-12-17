@@ -154,13 +154,25 @@ Use Selector testing > Auto-detect elements > Element groups.
   IDs are ignored. Scripts, closed shadow roots and frame internals may
   require explicit selectors. Use the narrowest appropriate page region.
 
-NSE INDIA WEBSITE QA
-Open Test workspace > NSE India > Scan www.nseindia.in. The profile also
-supports a specific entered NSE page. Download the CSS dictionary and
-select groups or checks. Load selected checks, review them, then start.
-Link visits, search typing and carousel clicks require separate interaction
-authorization. For model-free use clear the LLM URL. No new packages.
-An isolated workstation requires an approved network route to the target.
-The live site is unavailable on a fully disconnected machine. Test the
-local simulation with AUTOTEST_BROWSER set and python -m pytest -q test_nse.py.
-See skills/nse-website-qa/SKILL.md for supported checks and limitations.
+
+DYNAMIC NODE DISCOVERY AND LOGS
+Use Inspect NSE homepage or enter another authorized URL and Auto-detect
+elements. Expand Element groups and choose Use source. Enter a test query
+and select Fill input (typeahead) or Search (Enter). Leave B blank to
+discover changes. Add the case and authorize only the intended actions.
+Use an explicit B and expectation on the next run for a functional verdict.
+Previously saved NSE plans can still replay. The new dashboard does not
+preload a test sequence. Export node map saves the scanned CSS dictionary.
+
+structure.json describes markup. connections.json records case-linked
+changes. The browser observes a bounded window around each action, with
+up to 2500 initial node snapshots, 100 mutation targets and five ranked
+candidates. A missing prior snapshot does not imply a newly created node.
+Only the first three visible changes receive individual proof images.
+Navigation, late responses, frames and shadow roots can need separate tests.
+
+Open /logs for recent Studio events or a run. Studio keeps 1500 recent
+events in memory. Saved runs retain events.json. Filters cover model input
+and final replies, functions, replay and errors. Image payloads are omitted,
+long messages truncated and common credentials masked. Logs may contain
+sensitive DOM text. Restrict access to the machine and report directory.
