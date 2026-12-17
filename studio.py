@@ -1,3 +1,4 @@
+import asyncio, flow_graph
 from nse_profile import check_nse, discover_nse
 from structure import scan
 from workflow import guard
@@ -26,6 +27,9 @@ async def inspect(cfg):
                 dictionary=await discover_nse(page)
             items=await page.evaluate(DISCOVER)
             result={'items':items,'url':page.url,'groups':await scan(page,items)}
+            rows=await flow_graph.snapshot(page,result['groups'])
+            graph=await asyncio.to_thread(flow_graph.build,rows,result['groups'],[])
+            result['explorer']=flow_graph.html(graph)
             if cfg.nse:
                 result['dictionary']=dictionary
             if cfg.selector:

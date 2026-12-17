@@ -9,17 +9,25 @@ WATCH=r"""source=>{
  const text=e=>(e.innerText||'').trim().replace(/\s+/g,' ').slice(0,400)
  const read=e=>({shown:!!e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden',
     text:text(e),disabled:e.matches(':disabled,[aria-disabled=true]'),selected:e.getAttribute('aria-selected')})
- const before=new WeakMap(), changed=new Set()
+ const before=new WeakMap(), changed=new Set(),hits=new WeakMap()
+ const refs=(source.getAttribute('aria-controls')||'').split(/\s+/)
+ const group=source.closest('form,section,article,[role=search],[role=group]')
  for(const el of [...document.body.querySelectorAll('*')].slice(0,2500)){
    if(el.childElementCount<20&&!el.matches('input,textarea,script,style'))before.set(el,read(el))
  }
  const observer=new MutationObserver(records=>{
    for(const r of records){
      let e=r.target.nodeType===1?r.target:r.target.parentElement
-     if(!e||changed.size>=100||e===source||source.contains(e)||e.contains(source)||
-        e.closest('script,style,input,textarea,[contenteditable=true]'))continue
-     if(e===document.body&&r.addedNodes.length)e=r.addedNodes[0]
-     if(e.nodeType===1&&e!==document.body)changed.add(e)
+     if(!e)continue
+     const candidates=[e,...Array.from(r.addedNodes).slice(0,10)]
+     for(const el of candidates){
+       if(el.nodeType!==1||el===source||source.contains(el)||el.contains(source)||
+          el.closest('script,style,input,textarea,[contenteditable=true]'))continue
+       const target=el.closest('output,[role=listbox],[role=status],[aria-live]')||el
+       if(target.contains(source))continue
+       if(changed.size>=150&&!changed.has(target))changed.delete(changed.values().next().value)
+       changed.add(target);hits.set(target,(hits.get(target)||0)+1)
+     }
    }
  })
  observer.observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,
@@ -42,7 +50,9 @@ WATCH=r"""source=>{
      if(JSON.stringify(a)===JSON.stringify(b)||(!b.shown&&!a?.shown))continue
      const semantic=e.matches('output,[role=listbox],[role=status],[aria-live],table,ul,ol')
      output.push({target:selector(e),via:'Runtime observation',before:a,after:b,changed:true,
-       classes:[...e.classList].slice(0,12),score:(semantic?4:0)+(e.id?2:0)+(b.text?1:0)})
+       classes:[...e.classList].slice(0,12),updates:hits.get(e),score:(semantic?5:0)+(e.id?2:0)+(b.text?1:0)+
+        (e.id&&refs.includes(e.id)?10:0)+(group?.contains(e)?3:0)-
+        (hits.get(e)>5?5:0)})
    }
    return output.sort((a,b)=>b.score-a.score).slice(0,5)
  }}
@@ -50,20 +60,17 @@ WATCH=r"""source=>{
 
 async def begin(page,selector,case,d,i):
     loc=page.locator(selector)
+    await page.screenshot(path=str(d/f'{i}-scene.jpg'),timeout=3000)
     await loc.evaluate(WATCH,timeout=2500)
+    case['scene']=f'{i}-scene.jpg'
     log('Function',f'Watching for outputs of {selector}')
 
 async def finish(page,case,d,i):
     key="window[Symbol.for('autotest.runtime.links')]"
     try:
-        for _ in range(10):
-            results=await page.evaluate("()=>"+key+"?.results()")
-            if results is None or results:
-                break
-            await asyncio.sleep(.18)
-        if results:
-            await asyncio.sleep(.25)
-            results=await page.evaluate("()=>"+key+"?.results()")
+        # Do not let a ticker end the observation window before delayed results.
+        await asyncio.sleep(1.65)
+        results=await page.evaluate("()=>"+key+"?.results()")
     finally:
         await page.evaluate("()=>"+key+"?.stop()")
     if results is None:

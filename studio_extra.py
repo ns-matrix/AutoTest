@@ -1,8 +1,10 @@
+from itertools import count
 from collections import deque
 from threading import Lock
 from workflow import stamp, check_url
 import contextvars, json, time, httpx, re
 active=contextvars.ContextVar('active',default=None)
+sequence=count(1)
 timeline=deque(maxlen=1500)
 timeline_lock=Lock()
 
@@ -20,7 +22,7 @@ def log(role,content):
     if r is not None:
         r.setdefault('logs',[]).append(event)
     with timeline_lock:
-        timeline.append(dict(event,run=(r or {}).get('run_id','Studio')))
+        timeline.append(dict(event,seq=next(sequence),run=(r or {}).get('run_id','Studio')))
 
 def clean_reply(raw):
  if not isinstance(raw,str): raise ValueError('Empty model output')

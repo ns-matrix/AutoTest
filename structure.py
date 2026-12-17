@@ -10,7 +10,7 @@ ROLES = {'group','tablist','toolbar','navigation','dialog','search','region','ra
 WIDGETS = {'carousel','slider','swiper','slick-slider','owl-carousel','accordion','tabs','card','modal'}
 
 def parse(html, items):
-    soup=BeautifulSoup(html,'html.parser')
+    soup=BeautifulSoup(html,'lxml')
     ids=defaultdict(list)
     labels=defaultdict(list)
     outputs=defaultdict(list)

@@ -1,3 +1,4 @@
+import flow_graph
 import runtime_links
 from nse_profile import validate_target, verify_data
 from structure import scan as scan_structure, index as structure_index, sample, measure
@@ -109,6 +110,7 @@ async def execute(rid,cfg):
     driver=None
     use_driver=bool(run.get('baseline') and cfg.replay_engine=='selenium')
     run['engine']='Selenium input + Playwright evidence' if use_driver else 'Playwright'
+    dom_rows=[]
     started=time.monotonic()
     outcome="error"
     run.update(started=stamp(),atomic=not cfg.manual,run_id=rid)
@@ -136,6 +138,7 @@ async def execute(rid,cfg):
                 log('System','Chromium '+browser.version)
                 async def response(resp):
                     if resp.request.resource_type not in ('fetch','xhr'): return
+                    log('API',f'{resp.request.method} {safe_url(resp.url)} · HTTP {resp.status}')
                     item={'url':safe_url(resp.url),'method':resp.request.method,'status':resp.status,'at':time.time(),'id':f'API-{len(api)+1:04}'}; api.append(item)
                     try:
                         if 'json' in resp.headers.get('content-type','') and int(resp.headers.get('content-length','0'))<=200000: item['json']=redact(await asyncio.wait_for(resp.json(),5))
@@ -308,6 +311,7 @@ async def execute(rid,cfg):
                     await collect(page,s,c,d,i,s.data_offset,s.data_tolerance)
                     c['duration_ms']=round(1000*(time.monotonic()-tick))
                     log('Function' if not run.get('baseline') else 'Replay',' · '.join(c['steps']))
+                    log('Evidence',f"{c['id']} · {c['duration_ms']} ms · {len(c.get('linked_outputs',[]))} output candidates · {len(c.get('api',[]))} API calls")
                     run['cases'].append(c); run['done']=i; log('Result',c['status']+' '+c['reason']); c['ai']=await review(cfg,c); saved['title']=c['title']; run['reviewed']+=1; render(run,d)
                     if i==1:
                         try:
@@ -322,6 +326,8 @@ async def execute(rid,cfg):
                             connections=structure_index(groups)
                             if i==1:
                                 run['groups']=groups
+                                dom_rows=await flow_graph.snapshot(page,groups,[step.selector for step in steps])
+                                log('Graph',f'Indexed {len(dom_rows)} document nodes')
                                 log('Structure',f'{len(groups)} groups · {len(connections)} controls')
                         except Exception:
                             connections={}
@@ -441,6 +447,11 @@ async def execute(rid,cfg):
         run.update(status=outcome,current=outcome,finished=stamp(),duration_ms=round(1000*(time.monotonic()-started)),summary=metrics(run))
         log('System',outcome+' '+json.dumps(run['summary']))
         try:
+            await asyncio.to_thread(flow_graph.save,d,dom_rows,run)
+            log('Graph','Saved node map and case evidence · '+str(run['graph_summary']))
+        except Exception as exc:
+            log('Graph error',str(exc)[:250])
+        try:
             render_analysis(run,d)
         except Exception as exc:
             run['analysis_error']=type(exc).__name__
@@ -538,7 +549,7 @@ def history():
     out=[]
     for p in sorted(REPORTS.glob('*/result.json'),key=lambda p:p.stat().st_mtime,reverse=True):
         try:
-            r=json.loads(p.read_text(encoding='utf8'));out.append({'id':p.parent.name,'url':r['url'],'status':r['status'],'root':r.get('root_id',p.parent.name),'started':r.get('started',''),'analysis':(p.parent/'analysis.html').exists()})
+            r=json.loads(p.read_text(encoding='utf8'));out.append({'id':p.parent.name,'url':r['url'],'status':r['status'],'root':r.get('root_id',p.parent.name),'started':r.get('started',''),'graph':(p.parent/'graph.html').exists(),'analysis':(p.parent/'analysis.html').exists()})
         except Exception:pass
     return out
 
@@ -591,3 +602,24 @@ def events_for(rid:str):
     path=REPORTS/rid/'events.json'
     if not path.is_file(): raise HTTPException(404)
     return json.loads(path.read_text(encoding='utf8'))
+
+
+from fastapi.responses import StreamingResponse
+
+@app.get('/live-events')
+async def live_events():
+    async def stream_events():
+        last=0
+        idle=0
+        while True:
+            batch=[e for e in recent_events() if e['seq']>last]
+            if batch:
+                last=batch[-1]['seq']
+                yield 'data: '+json.dumps(batch,ensure_ascii=True)+'\n\n'
+                idle=0
+            elif idle>=25:
+                yield ': keepalive\n\n'
+                idle=0
+            await asyncio.sleep(.5)
+            idle+=1
+    return StreamingResponse(stream_events(),media_type='text/event-stream',headers={'Cache-Control':'no-store','X-Accel-Buffering':'no'})

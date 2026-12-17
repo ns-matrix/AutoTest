@@ -82,6 +82,20 @@ def smoke():
         auto=client.post('/run',json={**cfg,'automatic':True,'selectors':['#link']}).json()['id']
         result=wait(auto)
         assert result['cases'][-1]['action']=='link' and result['summary']['PASSED']==3
+        page.goto(base+'/logs')
+        page.locator('#entries article').first.wait_for(timeout=5000)
+        page.locator('#pause').click()
+        assert page.locator('#pause').inner_text()=='Resume'
+        url=base+'/reports/'+rid+'/graph.'
+        assert client.get(url+'json').json()['summary']['observed']>0
+        page.goto(url+'html')
+        assert page.locator('#tree button').count()>0
+        page.get_by_text('Relationships',exact=True).click()
+        assert page.locator('svg').count()
+        page.get_by_text('Test plan',exact=True).click()
+        assert page.locator('ol').count()
+        page.get_by_text('Case evidence',exact=True).click()
+        page.wait_for_function("Array.from(document.images).some(i=>i.naturalWidth>0)",timeout=5000)
         browser.close()
     server.should_exit=True
 

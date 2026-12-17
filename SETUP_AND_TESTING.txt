@@ -166,7 +166,7 @@ preload a test sequence. Export node map saves the scanned CSS dictionary.
 
 structure.json describes markup. connections.json records case-linked
 changes. The browser observes a bounded window around each action, with
-up to 2500 initial node snapshots, 100 mutation targets and five ranked
+up to 2500 initial node snapshots, 150 mutation targets and five ranked
 candidates. A missing prior snapshot does not imply a newly created node.
 Only the first three visible changes receive individual proof images.
 Navigation, late responses, frames and shadow roots can need separate tests.
@@ -176,3 +176,19 @@ events in memory. Saved runs retain events.json. Filters cover model input
 and final replies, functions, replay and errors. Image payloads are omitted,
 long messages truncated and common credentials masked. Logs may contain
 sensitive DOM text. Restrict access to the machine and report directory.
+
+DOM explorer and live dashboard
+Refresh requirements.txt dependencies with python -m pip install -r requirements.txt.
+For offline use rerun PREPARE_OFFLINE.cmd on the staging machine and transfer the
+updated bundle. Beautiful Soup and lxml read markup. AnyTree tracks ancestry.
+NetworkX models directed relationships. SVG rendering needs no CDN.
+
+Auto-detect elements opens a searchable initial tree (up to 1800 nodes,
+1200 selector lookups). Run an approved action, then open graph.html beside
+the report. Inspect Relationships, Test plan and Case evidence. graph.json
+is the machine-readable copy. Plans are suggestions. Containment, declared
+links and changes after an action do not prove JavaScript causality.
+For a search test, enter a known query and specify the results selector
+and expected text. Check the highlighted source and changed results,
+then replay with the same input. A changing ticker alone must not pass it.
+Use /logs to search, pause or resume the combined stream or choose a run.

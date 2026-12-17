@@ -69,8 +69,9 @@ async def collect(page,step,case,directory,index,offset,tolerance):
     selector=step.data_selector or step.expected_selector or step.evidence_selector or step.selector or 'body'
     if case['action']=='link':
         return
-    if not step.data_selector and not step.expected_selector and case.get('dependencies'):
-        selector=next((e['target'] for e in case['dependencies'] if e.get('image') and e['target']!=step.selector),selector)
+    if not (step.data_selector or step.expected_selector or step.evidence_selector):
+        candidates=case.get('linked_outputs',[]) + case.get('dependencies',[])
+        selector=next((e['target'] for e in candidates if e.get('changed',True) and e.get('image') and e['target']!=step.selector),selector)
     region=page.locator(selector).first
     try:
         if not await region.is_visible():
@@ -207,9 +208,11 @@ def render_analysis(run,d):
     h1,h2{line-height:1.2}a{color:#09665e;font-weight:650}ins,del{display:block;padding:6px;text-decoration:none}
     ins{background:#d9f5e8}del{background:#ffe1df}img{max-height:260px;max-width:100%}
     pre{white-space:pre-wrap}summary{cursor:pointer}aside{float:right} @media print{aside{display:none}body{background:white}}
-    </style><header><a href="index.html">Execution report</a> · <a href="analysis.json">Analysis JSON</a>''',
+    </style><header><a href="graph.html">Graph and evidence</a> · <a href="index.html">Execution report</a> · <a href="analysis.json">Analysis JSON</a>''',
     f'<h1>Data analysis · {d.name}</h1><p>{e(run["url"])} · {e(run["started"])} · {e(run["status"])}</p>',
     f'<b>{stats["total"]} cases · {stats["PASSED"]} passed · {stats["FAILED"]} failed · {run["duration_ms"]} ms</b>']
+    if graph:=run.get('graph_summary'):
+        parts.append('<p>{nodes} nodes · {attempted} of {controls} controls attempted · {declared} declared links · {observed} changes after actions. Verify candidates against explicit assertions.</p>'.format(**graph))
     for ref,v in refs.items():
         changed=sum(x['state']=='Changed' for x in v['cases'].values())
         parts.append(f'<p>{v["label"]} · <a href="../{ref}/analysis.html">{ref}</a> · <a href="../{ref}/index.html">Evidence</a> · {changed} cases with observed data changes</p>' if not v.get('missing') else '<p>Earlier report unavailable</p>')

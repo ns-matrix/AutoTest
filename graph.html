@@ -1,0 +1,78 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AutoTest · Node explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f5f7;color:#17334a;font:14px/1.5 system-ui}header{background:#102f43;color:white;padding:20px}h1,h2,h3{margin:4px 0 10px}h1{font-size:22px}nav{display:flex;gap:8px;flex-wrap:wrap;padding:12px}
+button,input{font:inherit;padding:8px 12px;border-radius:7px;border:1px solid #cfdee4;background:white;color:inherit}button{cursor:pointer}button:hover,.on{background:#096e65;color:white}
+input{flex:1;min-width:130px}main{display:grid;grid-template-columns:minmax(230px,32%) minmax(0,1fr);gap:12px;padding:0 12px}section,article{background:white;border:1px solid #d8e3ea;padding:14px;border-radius:10px;overflow-wrap:anywhere}
+#tree{max-height:68vh;overflow:auto;padding:6px}#tree button{display:block;text-align:left;font:13px monospace;border:none;white-space:nowrap}
+#detail{max-height:68vh;overflow:auto}small{color:#51697b}article{margin:10px 0}img{max-width:48%;max-height:220px;vertical-align:top;margin:3px}pre{white-space:pre-wrap}svg{width:100%;display:block}footer{padding:15px}svg g{cursor:pointer}svg g:hover rect{stroke-width:3}
+@media(max-width:650px){main{grid-template-columns:1fr}#tree{max-height:220px}#detail{max-height:none}}
+</style>
+<header><h1>Node explorer</h1><div id="metrics"></div></header>
+<nav><button class="on">DOM tree</button><button>Relationships</button><button>Test plan</button><button>Case evidence</button><input placeholder="Filter CSS, class, label or case"></nav>
+<main><section id="tree"></section><section id="detail"></section></main>
+<footer>Initial rendered structure plus observed nodes. A declared link describes markup. A change during an action does not prove causation.</footer>
+<script>
+const data=/*GRAPH_DATA*/,nodes=new Map(data.nodes.map(n=>[n.css,n])),tree=document.querySelector('#tree'),detail=document.querySelector('#detail'),filter=document.querySelector('input')
+const buttons=[...document.querySelectorAll('nav button')]
+let mode=0,selected=(data.edges.find(x=>x.kind==='observed')||data.edges.find(x=>x.kind==='declared'))?.source||data.nodes[0]?.css
+function add(p,t,v){const el=document.createElement(t);el.textContent=v;p.append(el);return el}
+function button(p,v,fn){const el=add(p,'button',v);el.onclick=fn;return el}
+const summary=data.summary
+document.querySelector('#metrics').textContent=summary.nodes+' nodes   ·   '+summary.controls+' controls   ·   '+summary.attempted+' controls with attempted interactions   ·   '+summary.declared+' declared links   ·   '+summary.observed+' observed changes'
+function jump(css){selected=css;mode=1;filter.value='';draw()}
+function evidence(c){
+ const a=add(detail,'article','')
+ add(a,'h3',c.id+' · '+c.title);add(a,'strong',c.status+' · '+c.reason)
+ add(a,'p','Expected · '+c.expected);const ol=add(a,'ol','');for(const s of c.steps)add(ol,'li',s)
+ function pic(name,label){if(!name||!/^[-a-zA-Z0-9_]+\.(jpg|png|webp)$/.test(name))return
+ const l=add(a,'a','');l.href=name;l.target='_blank';const im=add(l,'img','');im.src=name;im.alt=label;im.title=label}
+ pic(c.scene,'Original viewport');pic(c.target_image||c.before,'A · Before');pic(c.after,'After');pic(c.failure_image,'Failure')
+ for(const x of c.linked_outputs||[]){
+ add(a,'p',x.target+' · '+(x.changed?'Change observed':'No change'))
+ add(a,'pre',JSON.stringify(x.before)+' → '+JSON.stringify(x.after));pic(x.focus||x.image,'B · Output')
+ }
+}
+function graph(css){
+ const n=nodes.get(css);if(!n)return
+ add(detail,'h2',n.label||n.tag);add(detail,'code',css)
+ add(detail,'p',[n.group,n.role,...n.classes.map(x=>'.'+x)].filter(Boolean).join(' · '))
+ const related=data.edges.filter(x=>x.source===css||x.target===css).sort((a,b)=>Number(a.kind==='contains')-Number(b.kind==='contains'))
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ function shape(parent,t,props,value){const e=document.createElementNS(svg.namespaceURI,t);for(const [k,v] of Object.entries(props))e.setAttribute(k,v);e.textContent=value||'';parent.append(e);return e}
+ const preview=related.slice(0,8),h=Math.max(80,preview.length*62)
+ svg.setAttribute('viewBox','0 0 680 '+h);detail.append(svg)
+ function box(x,y,key,color){
+ const g=shape(svg,'g',{});g.onclick=()=>jump(key);shape(g,'title',{},key)
+ shape(g,'rect',{x,y:y-20,width:215,height:40,rx:8,fill:'#f4fafb',stroke:color})
+ const label=nodes.get(key)?.label||key
+ shape(g,'text',{x:x+9,y:y+5,fill:'#113149','font-size':14},label.length>26?'…'+label.slice(-25):label)
+ }
+ box(1,h/2,css,'#176e69')
+ preview.forEach((r,i)=>{
+ const y=i*62+31,forward=r.source===css,color=({observed:'#00856b',declared:'#435bc2'})[r.kind]||'#627c91'
+ shape(svg,'path',{d:'M216 '+h/2+' C290 '+h/2+' 290 '+y+' 329 '+y+' H456',stroke:color,fill:'none'})
+ shape(svg,'text',{x:332,y:y-5,fill:color,'font-size':13},(forward?'':'← ')+r.kind+(forward?' →':''))
+ box(459,y,forward?r.target:r.source,color)
+ })
+ add(detail,'small','Diagram shows up to eight neighbors. Select any node below to continue.')
+ for(const r of related){const p=add(detail,'p','');button(p,(r.source===css?'→ ':'← ')+r.kind+' · '+(r.via||'DOM')+' · '+(r.source===css?r.target:r.source),()=>jump(r.source===css?r.target:r.source))}
+ for(const c of data.cases.filter(c=>c.selector===css||related.some(r=>r.case===c.id)))evidence(c)
+}
+function draw(){
+ tree.replaceChildren();detail.replaceChildren();buttons.forEach((b,i)=>b.classList.toggle('on',i===mode))
+ const matches=x=>JSON.stringify(x).toLowerCase().includes(filter.value.toLowerCase())
+ if(mode<2){
+ const links=new Set(data.edges.filter(x=>x.kind!=='contains').flatMap(x=>[x.source,x.target]))
+ const list=data.nodes.filter(n=>matches(n)&&(mode===0||links.has(n.css)||n.control||n.css===selected))
+ if(!list.some(n=>n.css===selected))selected=list[0]?.css
+ for(const n of list){const b=button(tree,(n.control?'● ':'')+(n.label||n.tag)+'  '+n.css.slice(-38),()=>{selected=n.css;draw()});b.title=n.css;b.classList.toggle('on',selected===n.css);if(!mode)b.style.marginLeft=Math.min(n.depth*12,160)+'px'}
+ graph(selected)
+ }else if(mode===2){
+ for(const p of data.plan.filter(matches)){button(tree,p.objective,()=>jump(p.source));const a=add(detail,'article','');add(a,'h3',p.objective);add(a,'code',p.source+' → '+p.target);add(a,'p',p.attempted?'Source interaction attempted':'Source interaction not attempted');const ol=add(a,'ol','');for(const x of p.steps)add(ol,'li',x);add(a,'p',p.expected)}
+ }else for(const c of data.cases.filter(matches)){button(tree,c.id+' · '+c.status,()=>{detail.replaceChildren();evidence(c)});evidence(c)}
+ if(!tree.childElementCount)add(tree,'p','No matching entries.')
+ if(!detail.childElementCount)add(detail,'p','No evidence for this view yet. Run a selected case to capture outputs.')
+}
+buttons.forEach((b,i)=>b.onclick=()=>{mode=i;draw()});filter.oninput=draw;draw()
+</script>
