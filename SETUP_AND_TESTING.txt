@@ -205,3 +205,26 @@ effects. For clicks and searches with a target the default check requires
 a visible changed output. Expand Manual connection test for custom checks.
 New graph reports served from Studio can also send selections back for
 review. Rescan if the URL needs query parameters or the page has changed.
+
+Selected area and API testing
+Enter a container CSS selector, enable automatic discovery and authorize
+interactions. Choose a non-sensitive automatic search input if desired.
+Discovery inspects up to 10 matches per selector and 300 visible controls,
+prioritizing search fields and buttons (up to 40 fallback cases). Search
+fields are filled first. Recognized search controls can be clicked. Use
+a manual search case for an explicit Enter key and expected result.
+Unrecognized buttons and form submits get visibility checks by default.
+Observations alone cannot prove the correct result appeared.
+
+Open API testing & Postman export to check page-load traffic for 1–30
+seconds or run UI cases to capture requests during their actions.
+Use API tests & Postman from the completed run or history. Playwright
+network events cover browser-context fetch/XHR including new tabs.
+No extra API requests are sent. Unvisited flows are outside coverage.
+api.json retains the existing response inventory. api_checks.json and
+api.html show HTTP outcomes separately from UI verdicts and attribute
+requests to the active case at start. The local clock minus HTTP Date
+is approximate, subject to network delay, caching and timestamp precision.
+Import postman_collection.json into Postman. Review URL paths for private
+data and restore any placeholders, auth, headers and bodies locally.
+Never run a collection containing writes without reviewing side effects.

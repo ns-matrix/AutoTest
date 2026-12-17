@@ -58,7 +58,7 @@ async def visit(page, loc, step, case, directory, number, clean, driver=None):
         else:
             await loc.click(timeout=8000)
         for _ in range(60):
-            if popups or page.url!=source:
+            if popups or page.url!=source or any(u==href.split('#')[0] for u,_ in documents):
                 break
             await asyncio.sleep(.1)
         else:

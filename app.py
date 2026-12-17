@@ -1,4 +1,5 @@
 import flow_graph
+from api_audit import Audit
 import runtime_links
 from nse_profile import validate_target, verify_data
 from structure import scan as scan_structure, index as structure_index, sample, measure
@@ -56,6 +57,8 @@ class Run(BaseModel):
     browser_path:str=''
     mode:str="functional"
     selectors:list[str]=Field(default_factory=list,max_length=100)
+    api_window:int=Field(default=0,ge=0,le=30)
+    search_term:str=Field(default='test',max_length=100)
     automatic:bool=False
     auto_clock:bool=False
     clock_tolerance:int=Field(default=60,ge=0,le=86400)
@@ -106,7 +109,7 @@ from dependency import discover, candidates, SNAPSHOT, changes
 from upgrade import caption, contextual, vision_config, workflow_groups
 
 async def execute(rid,cfg):
-    run=runs[rid]; active.set(run); d=REPORTS/rid; d.mkdir(); pending=set(); api=[]
+    run=runs[rid]; active.set(run); d=REPORTS/rid; d.mkdir(); pending=set(); api=[]; audit=None
     driver=None
     use_driver=bool(run.get('baseline') and cfg.replay_engine=='selenium')
     run['engine']='Selenium input + Playwright evidence' if use_driver else 'Playwright'
@@ -136,16 +139,17 @@ async def execute(rid,cfg):
                 page.on('pageerror',lambda err:log('Browser error',str(err)[:400]))
                 page.on('requestfailed',lambda req:log('Network',safe_url(req.url)+' '+str(req.failure)))
                 log('System','Chromium '+browser.version)
-                async def response(resp):
-                    if resp.request.resource_type not in ('fetch','xhr'): return
-                    log('API',f'{resp.request.method} {safe_url(resp.url)} · HTTP {resp.status}')
-                    item={'url':safe_url(resp.url),'method':resp.request.method,'status':resp.status,'at':time.time(),'id':f'API-{len(api)+1:04}'}; api.append(item)
+                audit=Audit(page.context,run,api,safe_url)
+                async def response(resp,item):
                     try:
                         if 'json' in resp.headers.get('content-type','') and int(resp.headers.get('content-length','0'))<=200000: item['json']=redact(await asyncio.wait_for(resp.json(),5))
                     except Exception: item['json']='Unavailable'
                 def on_response(resp):
-                    t=asyncio.create_task(response(resp)); pending.add(t); t.add_done_callback(pending.discard)
-                page.on('response',on_response)
+                    item=audit.response(resp)
+                    if item is None:return
+                    log('API',f'{item["method"]} {item["url"]} · HTTP {resp.status}')
+                    t=asyncio.create_task(response(resp,item)); pending.add(t); t.add_done_callback(pending.discard)
+                page.context.on('response',on_response)
                 steps=[Step(action='navigate',value=cfg.url,**run.pop('initial',{}))]+([Step(action='visible',selector=x) for x in dict.fromkeys(cfg.selectors)]+cfg.steps if cfg.mode=='selector' else cfg.steps)
                 if cfg.report_selector and not cfg.manual and not run.get('baseline') and not any(step.selector==cfg.report_selector for step in steps):
                     steps.append(Step(action='visible',selector=cfg.report_selector,title='Verify selected report region'))
@@ -261,6 +265,9 @@ async def execute(rid,cfg):
                     except Exception as e:
                         c['status']='FAILED'
                         c['reason']=type(e).__name__+' during fill' if s.action in ('fill','search') and not s.expected_selector else str(e)[:500]
+                    if i==1 and cfg.api_window:
+                        c['steps'].append(f'Observe fetch and XHR traffic for {cfg.api_window} seconds')
+                        await asyncio.sleep(cfg.api_window)
                     await asyncio.sleep(.8)
                     if linked_before is not None and c['status']!='SKIPPED':
                         try:
@@ -364,7 +371,7 @@ async def execute(rid,cfg):
                         links={x['selector']:urljoin(page.url,x.get('href','')) for x in found}
                         if cfg.base_url and found:
                             try:
-                                suggestions=await plan(cfg,found)
+                                suggestions=await plan(cfg,[x for x in found if not x.get('search')]) if any(not x.get('search') for x in found) else []
                                 for candidate in suggestions:
                                     if candidate['selector'] not in explicit:
                                         step=Step(**candidate)
@@ -373,7 +380,7 @@ async def execute(rid,cfg):
                                         explicit.add(step.selector)
                             except Exception as exc:
                                 log('Planning',type(exc).__name__)
-                        for candidate in candidates(found):
+                        for candidate in candidates(found,cfg.search_term):
                             key=candidate['selector']
                             if key in explicit:
                                 continue
@@ -444,6 +451,11 @@ async def execute(rid,cfg):
         except Exception as exc:
             run['comparisons']={}
             log('Analysis',type(exc).__name__)
+        if audit:
+            try:
+                audit.save(d)
+                log('API','Browser checks '+str(run['api_summary']))
+            except Exception as exc:log('API error',str(exc)[:180])
         run.update(status=outcome,current=outcome,finished=stamp(),duration_ms=round(1000*(time.monotonic()-started)),summary=metrics(run))
         log('System',outcome+' '+json.dumps(run['summary']))
         try:
@@ -549,7 +561,7 @@ def history():
     out=[]
     for p in sorted(REPORTS.glob('*/result.json'),key=lambda p:p.stat().st_mtime,reverse=True):
         try:
-            r=json.loads(p.read_text(encoding='utf8'));out.append({'id':p.parent.name,'url':r['url'],'status':r['status'],'root':r.get('root_id',p.parent.name),'started':r.get('started',''),'graph':(p.parent/'graph.html').exists(),'analysis':(p.parent/'analysis.html').exists()})
+            r=json.loads(p.read_text(encoding='utf8'));out.append({'id':p.parent.name,'url':r['url'],'status':r['status'],'root':r.get('root_id',p.parent.name),'started':r.get('started',''),'api':(p.parent/'api.html').exists(),'graph':(p.parent/'graph.html').exists(),'analysis':(p.parent/'analysis.html').exists()})
         except Exception:pass
     return out
 

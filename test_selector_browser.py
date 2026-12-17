@@ -132,6 +132,18 @@ def smoke():
         batch=wait(reply.value.json()['id'])
         assert batch['status']=='completed' and len(batch['cases'])==6
         assert {x['selector'] for x in batch['cases'][1:]}=={'#go','#next','#search','#link','#tab'}
+        page.goto(base)
+        page.get_by_text('Model and evidence settings').click()
+        page.locator('#p').fill(exe)
+        page.locator('#u').fill(base+'/sample')
+        page.get_by_text('API testing & Postman export').click()
+        page.locator('#apiSeconds').fill('1')
+        page.get_by_text('Test page APIs').click()
+        page.locator('#apiLink').wait_for(timeout=18000)
+        page.goto(base+page.locator('#apiLink').get_attribute('href'))
+        with page.expect_download() as event:
+            page.get_by_text('Download Postman collection').click()
+        assert json.loads(event.value.path().read_text())['info']['schema'].endswith('collection.json')
         browser.close()
     server.should_exit=True
 
