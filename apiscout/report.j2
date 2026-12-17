@@ -1,0 +1,33 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>API Scout · Health</title>
+<style>
+:root{color-scheme:light dark;--bg:#eff4f6;--card:white;--ink:#17364a;--line:#c8d7dc;--accent:#087769}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1927;--card:#16283b;--ink:#ecf7fa;--line:#38536a;--accent:#60e4c2}}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 system-ui;max-width:1250px;margin:auto;padding:3%}article,section{background:var(--card);padding:18px;border-radius:13px;margin:12px 0;overflow:auto}header{background:#102e43;color:white;padding:24px;border-radius:14px}h1,h2{margin:6px 0}small,a{color:var(--accent)}header a{color:#78ecd3}b{display:block;font-size:24px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:9px}input,select,button{font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px;max-width:100%}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:10px;text-align:left;border-bottom:1px solid var(--line)}summary,th{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}svg{display:block;width:100%}details{max-width:490px;overflow-wrap:anywhere}
+@media print{input,button,select{display:none}section{overflow:visible}table{font-size:9px}body{padding:0}}
+</style>
+<header>API SCOUT / HEALTH REVIEW<h1>{{d.target|default('Captured traffic')}}</h1>{{d.time}} · {{d.duration|default('—')}} s<br>
+<a download href="postman/collection.json">Postman collection</a> · <a download href="postman/environment.json">Environment</a> · <a href="report.json">JSON</a> · <a href="endpoints.csv">CSV</a> · <a href="report.md">Markdown</a></header>
+<div class=grid><article>Healthy %<b>{{d.healthy_pct}}</b></article><article>Avg p95 ms<b>{{d.avg95}}</b></article><article>Health score<b>{{d.score}}</b></article><article>Endpoints<b>{{items|length}}</b></article>
+{% for state in ['Healthy','Degraded','Failing','Auth-required','Not testable','Unknown'] %}<article>{{state}}<b>{{d.counts.get(state,0)}}</b></article>{% endfor %}</div>
+<section><h2>Status and response time</h2>
+<svg viewBox="0 0 100 2" role=img aria-label="Status distribution">{% set ns=namespace(x=0) %}{% for state,count in d.counts.items() %}{% set w=count*100/items|length %}<rect x="{{ns.x}}" width="{{w}}" height="2" fill="{{ {'Healthy':'#10ad91','Failing':'#df5161','Degraded':'#efa735','Auth-required':'#7d6bd9'}.get(state,'#93a3ae') }}"><title>{{state}} {{count}}</title></rect>{% set ns.x=ns.x+w %}{% endfor %}</svg>
+<p><select id=pick aria-label="Endpoint">{% for e in items %}<option>{{e.key}}</option>{% endfor %}</select></p><p id=caption></p>
+<svg id=chart viewBox="0 0 800 140"><polyline stroke="var(--accent)" stroke-width="3" fill="none"/></svg></section>
+<section><h2>Working</h2>{% for e in items if e.state=='Healthy' %}<div>{{e.key}}</div>{% endfor %}
+<h2>Review</h2>{% for e in items if e.state!='Healthy' %}<div>{{e.state}} · {{e.key}} · {{e.codes}}</div>{% endfor %}</section>
+<section><h2>Endpoints</h2><input id=find placeholder="Filter by path or status"><table><thead><tr>{% for label in ['Method','Host','Path and samples','Source','Status','Success %','p95 ms','Bytes','Findings'] %}<th>{{label}}</th>{% endfor %}</tr></thead><tbody>
+{% for e in items %}<tr><td>{{e.method}}</td><td>{{e.host}}</td><td><details><summary>{{e.path}}</summary><pre>{{e.samples|tojson(indent=2)}}</pre></details></td><td>{{e.sources|join(', ')}}</td><td>{{e.state}}</td><td>{{e.rate if e.rate!=none else '—'}}</td><td>{{e.latency.get('p95','—')}}</td><td>{{e.samples|selectattr('size','defined')|map(attribute='size')|max|default('—')}}</td><td>{{e.issues|join(', ')}}</td></tr>{% endfor %}</tbody></table></section>
+<section><h2>Recommendations</h2>{% for e in items %}{% if e.state=='Failing' %}<p>High · {{e.key}} · {{e.codes}} · Check the route, upstream service and server logs.</p>{% elif e.state=='Degraded' %}<p>Medium · {{e.key}} · Compare slow samples with upstream processing times.</p>{% endif %}{% if e.issues %}<p>Review · {{e.path}} · {{e.issues|join(', ')}} · Confirm these observations against the API contract and deployment policy.</p>{% endif %}{% endfor %}
+{% if d.diff %}<h2>Baseline comparison</h2><pre>{{d.diff|tojson(indent=2)}}</pre>{% endif %}
+{% if 'spec' in items|map(attribute='sources')|sum(start=[]) %}<h2>Contract comparison</h2>{% for e in items %}{% if e.sources==['spec'] %}<p>Documented only · {{e.key}}</p>{% elif 'spec' not in e.sources %}<p>Observed only · {{e.key}}</p>{% endif %}{% endfor %}{% endif %}
+<h2>Method</h2>Mean points per scored endpoint. Healthy 100, degraded 50, failing 0. Other states excluded. Degraded includes mixed outcomes or nearest-rank p95 above {{d.limit}} ms. Counts include browser observations. Samples show metadata only. Clock delta is local time minus HTTP Date in seconds. Cached dates may differ. Missing metrics are unverified. No write methods are replayed by Scout.</section>
+<script>
+const series={{items|tojson}},pick=document.querySelector('#pick'),line=document.querySelector('polyline')
+function plot(){const e=series[pick.selectedIndex],a=e?.samples.map(v=>v.ms).filter(Number.isFinite)||[]
+document.querySelector('#caption').textContent=a.length?'Samples in order · p50 '+e.latency.p50+' ms · p95 '+e.latency.p95+' ms · peak '+Math.max(...a)+' ms':'No timed samples'
+line.setAttribute('points',(a.length===1?[a[0],a[0]]:a).map((v,i,b)=>[5+790*i/(b.length-1),135-130*v/Math.max(1,...a)]).join(' '))}
+pick.onchange=plot;plot()
+const body=document.querySelector('tbody')
+document.querySelector('#find').oninput=e=>{for(const row of body.rows)row.hidden=!row.textContent.toLowerCase().includes(e.target.value.toLowerCase())}
+document.querySelectorAll('th').forEach((th,i)=>{let dir=-1;th.onclick=()=>{dir*=-1;for(const row of [...body.rows].sort((a,b)=>dir*a.cells[i].innerText.localeCompare(b.cells[i].innerText,undefined,{numeric:true})))body.append(row)}})
+</script></html>

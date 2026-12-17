@@ -1,0 +1,5 @@
+method,host,path,state,rate,latency,codes,issues
+GET,http://127.0.0.1:8099,/ok,Healthy,100.0,"{'min': 8.71, 'avg': 8.71, 'std': 0.0, 'p50': 8.71, 'p95': 8.71, 'p99': 8.71}",{'200': 2},"['No cache policy', 'No nosniff header', 'Plain HTTP']"
+GET,http://127.0.0.1:8099,/slow,Degraded,100.0,"{'min': 1102.89, 'avg': 1102.89, 'std': 0.0, 'p50': 1102.89, 'p95': 1102.89, 'p99': 1102.89}",{'200': 2},"['No cache policy', 'No nosniff header', 'Plain HTTP']"
+GET,http://127.0.0.1:8099,/auth,Auth-required,0.0,"{'min': 2.46, 'avg': 2.46, 'std': 0.0, 'p50': 2.46, 'p95': 2.46, 'p99': 2.46}",{'401': 2},"['No cache policy', 'No nosniff header', 'Plain HTTP']"
+GET,http://127.0.0.1:8099,/broken,Failing,0.0,"{'min': 2.19, 'avg': 2.19, 'std': 0.0, 'p50': 2.19, 'p95': 2.19, 'p99': 2.19}",{'500': 2},"['No cache policy', 'No nosniff header', 'Plain HTTP']"

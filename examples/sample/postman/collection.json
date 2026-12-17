@@ -1,0 +1,145 @@
+{
+  "info": {
+    "name": "API Scout",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "http://127.0.0.1:8099",
+      "item": [
+        {
+          "name": "ok",
+          "item": [
+            {
+              "name": "GET /ok",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/ok",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}",
+                    "disabled": true
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP success\",()=>pm.expect(pm.response.code === 304 || (pm.response.code >= 200 && pm.response.code < 300)).to.be.true)",
+                      "pm.test(\"Latency\",()=>pm.expect(pm.response.responseTime).to.be.at.most(Number(pm.environment.get(\"latencyMs\"))))",
+                      "pm.test(\"JSON\",()=>pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"json\"))",
+                      "pm.test(\"Keys\",()=>pm.expect(pm.response.json()).to.include.keys([\"value\"]))"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "slow",
+          "item": [
+            {
+              "name": "GET /slow",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/slow",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}",
+                    "disabled": true
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP success\",()=>pm.expect(pm.response.code === 304 || (pm.response.code >= 200 && pm.response.code < 300)).to.be.true)",
+                      "pm.test(\"Latency\",()=>pm.expect(pm.response.responseTime).to.be.at.most(Number(pm.environment.get(\"latencyMs\"))))",
+                      "pm.test(\"JSON\",()=>pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"json\"))",
+                      "pm.test(\"Keys\",()=>pm.expect(pm.response.json()).to.include.keys([\"value\"]))"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "auth",
+          "item": [
+            {
+              "name": "GET /auth",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/auth",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}",
+                    "disabled": true
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP success\",()=>pm.expect(pm.response.code === 304 || (pm.response.code >= 200 && pm.response.code < 300)).to.be.true)",
+                      "pm.test(\"Latency\",()=>pm.expect(pm.response.responseTime).to.be.at.most(Number(pm.environment.get(\"latencyMs\"))))",
+                      "pm.test(\"JSON\",()=>pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"json\"))",
+                      "pm.test(\"Keys\",()=>pm.expect(pm.response.json()).to.include.keys([\"value\"]))"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "broken",
+          "item": [
+            {
+              "name": "GET /broken",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/broken",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}",
+                    "disabled": true
+                  }
+                ]
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP success\",()=>pm.expect(pm.response.code === 304 || (pm.response.code >= 200 && pm.response.code < 300)).to.be.true)",
+                      "pm.test(\"Latency\",()=>pm.expect(pm.response.responseTime).to.be.at.most(Number(pm.environment.get(\"latencyMs\"))))",
+                      "pm.test(\"JSON\",()=>pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"json\"))",
+                      "pm.test(\"Keys\",()=>pm.expect(pm.response.json()).to.include.keys([\"value\"]))"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

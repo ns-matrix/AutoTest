@@ -55,3 +55,7 @@ Four dashboard views: test workspace, LLM playground, live activity, reports and
 
 ## Component dependency upgrade
 Select one or more CSS containers, authorize safe interactions, and start selector testing. The engine discovers descendant controls and exercises bounded Previous/Next buttons, tabs/options and search inputs (sample value `test`). It preserves the selected container for screenshots and records changed DOM regions outside it. Changes are temporal observations, not proof of causality or correctness; automatic observation cases are inconclusive unless independently asserted. Arbitrary cards, canvas chart values, and generic custom widgets may require explicit workflow overrides. Replay retains the original action sequence and compares observed state differences; dynamic data can change normally. No pixel-level regression is claimed. Only use on authorized sites/test accounts. Model and browser settings remain in the existing dashboard.
+
+## API Scout
+
+See [API_SCOUT.md](API_SCOUT.md) for Studio integration, CLI, health reports, Postman export and offline installation.

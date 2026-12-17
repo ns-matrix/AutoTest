@@ -454,6 +454,8 @@ async def execute(rid,cfg):
         if audit:
             try:
                 audit.save(d)
+                from apiscout.core import studio
+                await asyncio.to_thread(studio,d,audit.rows)
                 log('API','Browser checks '+str(run['api_summary']))
             except Exception as exc:log('API error',str(exc)[:180])
         run.update(status=outcome,current=outcome,finished=stamp(),duration_ms=round(1000*(time.monotonic()-started)),summary=metrics(run))
