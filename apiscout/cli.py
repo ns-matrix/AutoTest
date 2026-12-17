@@ -192,7 +192,7 @@ def import_har(file:Path,out:Path=Path('out'),baseline:Path|None=None):
     for e in json.loads(file.read_text(encoding='utf8'))['log']['entries']:
         req=e['request']
         if not req['url'].startswith(('http://','https://')):continue
-        r=record(req['method'],req['url'],source='HAR',status=e['response']['status'],ms=None if e.get('_missingTiming') else e.get('time'))
+        r=record(req['method'],req['url'],source='HAR',time=e.get('startedDateTime'),status=e['response']['status'],ms=None if e.get('_missingTiming') else e.get('time'))
         r['query']+= [x['name'] for x in req.get('queryString',[])]
         rows.append(r)
     build(out,rows,baseline=baseline)

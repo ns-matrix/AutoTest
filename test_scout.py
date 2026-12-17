@@ -74,3 +74,26 @@ def test_case_filters(tmp_path):
         Draft7Validator(json.loads((ROOT/'schema.json').read_text())).validate(coll)
         assert len(coll['item'])==1 and coll['item'][0]['request']['method']=='GET'
         b.close()
+
+@pytest.mark.skipif(not os.environ.get('AUTOTEST_BROWSER'),reason='Chromium required')
+def test_waterfall(tmp_path):
+    from playwright.sync_api import sync_playwright
+    build(tmp_path,[dict(method='GET',url='https://demo.test/prices',case='TC-001',time='2026-12-17T10:00:00.050Z',status=500,ms=50),
+                    dict(method='GET',url='https://demo.test/prices',case='TC-002',time='2026-12-17T10:00:00Z',status=200,ms=100,ttfb=25),
+                    dict(method='GET',url='https://demo.test/prices',status=200,ms=18)])
+    with sync_playwright() as pw:
+        b=pw.chromium.launch(executable_path=os.environ['AUTOTEST_BROWSER'])
+        p=b.new_page()
+        p.set_default_timeout(3000)
+        p.goto((tmp_path/'report.html').as_uri())
+        assert p.locator('.bar').count()==2
+        assert '1 without start' in p.locator('#caption').inner_text()
+        assert p.locator('.bar i').evaluate('e=>e.style.width')=='25%'
+        assert p.locator('.bar').nth(1).evaluate('e=>e.style.width')=='50%'
+        p.locator('#errors').click()
+        assert p.locator('.bar').count()==1
+        p.locator('.bar').click()
+        assert 'TC-001' in p.locator('#detailTime').inner_text()
+        p.locator('#by-case').select_option('TC-002')
+        assert p.locator('.bar').count()==0
+        b.close()

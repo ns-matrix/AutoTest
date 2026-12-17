@@ -59,7 +59,7 @@ def inventory(rows:list,limit:int)->list:
                 if name=='query' and not re.fullmatch('[a-zA-Z_][a-zA-Z_0-9.-]{0,48}',v):continue
                 if v not in e[name]:e[name].append(v)
         if r.get('source')!='spec':
-            e['samples'].append({k:r[k] for k in ('status','ms','size','ttfb','time','delta','error','schema','encoding','type','case') if k in r})
+            e['samples'].append({'source':r.get('source','browser'),**{k:r[k] for k in ('status','ms','size','ttfb','time','delta','error','schema','encoding','type','case') if k in r}})
     for e in groups.values():
         samples=e['samples']
         e['state']=classify(e['method'],samples,limit)
