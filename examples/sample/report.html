@@ -4,98 +4,95 @@
 @media(prefers-color-scheme:dark){:root{--bg:#0c1927;--card:#16283b;--ink:#ecf7fa;--line:#38536a;--accent:#60e4c2}}
 body{background:var(--bg);color:var(--ink);font:15px/1.55 system-ui;max-width:1250px;margin:auto;padding:3%}article,section{background:var(--card);padding:18px;border-radius:13px;margin:12px 0;overflow:auto}header{background:#102e43;color:white;padding:24px;border-radius:14px}h1,h2{margin:6px 0}small,a{color:var(--accent)}header a{color:#78ecd3}b{display:block;font-size:24px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:9px}input,select,button{font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px;max-width:100%}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:10px;text-align:left;border-bottom:1px solid var(--line)}summary,th{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}svg{display:block;width:100%}details{max-width:490px;overflow-wrap:anywhere}
 @media print{input,button,select{display:none}section{overflow:visible}table{font-size:9px}body{padding:0}}
+tr.bad{background:#ffeded;color:#81132c}tr.bad td:first-child{border-left:4px solid #bb2648}tr.warn{background:#fff1ce;color:#714200}
+#filters,.actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}button{cursor:pointer}#errors[aria-pressed=true]{background:#ad1437;color:white}#output{display:block;width:95%;height:120px}#output[hidden]{display:none}td button{white-space:nowrap;margin:2px}#totals{font-weight:650}td{vertical-align:top}#inventory{max-height:70vh;overflow:auto}th{background:var(--card);position:sticky;top:0}
+@media print{ #inventory{max-height:none;overflow:visible}}
 </style>
-<header>API SCOUT / HEALTH REVIEW<h1>http://127.0.0.1:8099</h1>2026-12-17T10:40:14.929341+00:00 · 4.74 s<br>
+<header>API SCOUT / HEALTH REVIEW<h1>http://127.0.0.1:8099</h1>2026-12-17T12:05:10.116541+00:00 · 6.4 s<br>
 <a download href="postman/collection.json">Postman collection</a> · <a download href="postman/environment.json">Environment</a> · <a href="report.json">JSON</a> · <a href="endpoints.csv">CSV</a> · <a href="report.md">Markdown</a></header>
-<div class=grid><article>Healthy %<b>25.0</b></article><article>Avg p95 ms<b>279.1</b></article><article>Health score<b>50</b></article><article>Endpoints<b>4</b></article>
+<div class=grid><article>Healthy %<b>25.0</b></article><article>Avg p95 ms<b>286.6</b></article><article>Health score<b>50</b></article><article>Endpoints<b>4</b></article>
 <article>Healthy<b>1</b></article><article>Degraded<b>1</b></article><article>Failing<b>1</b></article><article>Auth-required<b>1</b></article><article>Not testable<b>0</b></article><article>Unknown<b>0</b></article></div>
+<section><h2>Page load · ms from navigation start</h2>
+First byte <strong>18.6</strong> · DOM ready <strong>28.4</strong> · Load event <strong>28.5</strong>
+<p>Missing events were unavailable at capture. Later asynchronous data may still be loading.</p></section>
 <section><h2>Status and response time</h2>
 <svg viewBox="0 0 100 2" role=img aria-label="Status distribution"><rect x="0" width="25.0" height="2" fill="#10ad91"><title>Healthy 1</title></rect><rect x="25.0" width="25.0" height="2" fill="#efa735"><title>Degraded 1</title></rect><rect x="50.0" width="25.0" height="2" fill="#7d6bd9"><title>Auth-required 1</title></rect><rect x="75.0" width="25.0" height="2" fill="#df5161"><title>Failing 1</title></rect></svg>
 <p><select id=pick aria-label="Endpoint"><option>GET http://127.0.0.1:8099/ok</option><option>GET http://127.0.0.1:8099/slow</option><option>GET http://127.0.0.1:8099/auth</option><option>GET http://127.0.0.1:8099/broken</option></select></p><p id=caption></p>
 <svg id=chart viewBox="0 0 800 140"><polyline stroke="var(--accent)" stroke-width="3" fill="none"/></svg></section>
 <section><h2>Working</h2><div>GET http://127.0.0.1:8099/ok</div>
-<h2>Review</h2><div>Degraded · GET http://127.0.0.1:8099/slow · {&#39;200&#39;: 2}</div><div>Auth-required · GET http://127.0.0.1:8099/auth · {&#39;401&#39;: 2}</div><div>Failing · GET http://127.0.0.1:8099/broken · {&#39;500&#39;: 2}</div></section>
-<section><h2>Endpoints</h2><input id=find placeholder="Filter by path or status"><table><thead><tr><th>Method</th><th>Host</th><th>Path and samples</th><th>Source</th><th>Status</th><th>Success %</th><th>p95 ms</th><th>Bytes</th><th>Findings</th></tr></thead><tbody>
-<tr><td>GET</td><td>http://127.0.0.1:8099</td><td><details><summary>/ok</summary><pre>[
-  {
-    "status": 200,
-    "time": "2026-12-17T10:40:10.826245+00:00"
-  },
-  {
-    "delta": 0.997,
-    "ms": 8.71,
-    "schema": {
-      "value": "int"
-    },
-    "size": 12,
-    "status": 200,
-    "time": "2026-12-17T10:40:12.988749+00:00",
-    "ttfb": 8,
-    "type": "application/json"
-  }
-]</pre></details></td><td>browser, sample</td><td>Healthy</td><td>100.0</td><td>8.71</td><td>12</td><td>No cache policy, No nosniff header, Plain HTTP</td></tr><tr><td>GET</td><td>http://127.0.0.1:8099</td><td><details><summary>/slow</summary><pre>[
-  {
-    "status": 200,
-    "time": "2026-12-17T10:40:10.828274+00:00"
-  },
-  {
-    "delta": 0.3,
-    "ms": 1102.89,
-    "schema": {
-      "value": "int"
-    },
-    "size": 12,
-    "status": 200,
-    "time": "2026-12-17T10:40:13.197976+00:00",
-    "ttfb": 1102,
-    "type": "application/json"
-  }
-]</pre></details></td><td>browser, sample</td><td>Degraded</td><td>100.0</td><td>1102.89</td><td>12</td><td>No cache policy, No nosniff header, Plain HTTP</td></tr><tr><td>GET</td><td>http://127.0.0.1:8099</td><td><details><summary>/auth</summary><pre>[
-  {
-    "status": 401,
-    "time": "2026-12-17T10:40:10.829593+00:00"
-  },
-  {
-    "delta": 0.503,
-    "ms": 2.46,
-    "schema": {
-      "value": "int"
-    },
-    "size": 12,
-    "status": 401,
-    "time": "2026-12-17T10:40:14.501438+00:00",
-    "ttfb": 2,
-    "type": "application/json"
-  }
-]</pre></details></td><td>browser, sample</td><td>Auth-required</td><td>0.0</td><td>2.46</td><td>12</td><td>No cache policy, No nosniff header, Plain HTTP</td></tr><tr><td>GET</td><td>http://127.0.0.1:8099</td><td><details><summary>/broken</summary><pre>[
-  {
-    "status": 500,
-    "time": "2026-12-17T10:40:10.830708+00:00"
-  },
-  {
-    "delta": 0.706,
-    "ms": 2.19,
-    "schema": {
-      "value": "int"
-    },
-    "size": 12,
-    "status": 500,
-    "time": "2026-12-17T10:40:14.704391+00:00",
-    "ttfb": 2,
-    "type": "application/json"
-  }
-]</pre></details></td><td>browser, sample</td><td>Failing</td><td>0.0</td><td>2.19</td><td>12</td><td>No cache policy, No nosniff header, Plain HTTP</td></tr></tbody></table></section>
-<section><h2>Recommendations</h2><p>Review · /ok · No cache policy, No nosniff header, Plain HTTP · Confirm these observations against the API contract and deployment policy.</p><p>Medium · GET http://127.0.0.1:8099/slow · Compare slow samples with upstream processing times.</p><p>Review · /slow · No cache policy, No nosniff header, Plain HTTP · Confirm these observations against the API contract and deployment policy.</p><p>Review · /auth · No cache policy, No nosniff header, Plain HTTP · Confirm these observations against the API contract and deployment policy.</p><p>High · GET http://127.0.0.1:8099/broken · {&#39;500&#39;: 2} · Check the route, upstream service and server logs.</p><p>Review · /broken · No cache policy, No nosniff header, Plain HTTP · Confirm these observations against the API contract and deployment policy.</p>
+<h2>Review</h2><div>Degraded · GET http://127.0.0.1:8099/slow · {&#39;200&#39;: 3}</div><div>Auth-required · GET http://127.0.0.1:8099/auth · {&#39;401&#39;: 3}</div><div>Failing · GET http://127.0.0.1:8099/broken · {&#39;500&#39;: 3}</div></section>
+<section id="cases"><h2>Endpoint coverage</h2>
+
+<p>4 unique observed endpoints · 12 samples · 6 HTTP or network errors · 12 timed samples</p>
+<p>Site total unknown. Supply a matching OpenAPI file to measure documented coverage. Grouped by origin, method and normalized path. Timing coverage is not a measurement of accuracy.</p>
+<div id=filters><input id=find aria-label="Search endpoints" placeholder="Search path or host"><button id=errors aria-pressed=false>Failures only</button><button id=reset>Reset</button></div>
+<p id=totals></p><div class=actions><button id=copySet>Copy filtered collection</button><button id=saveSet>Download filtered collection</button><a href="postman/environment.json" download>Environment</a></div>
+<p id=notice role=status></p><textarea readonly hidden id=output aria-label="Copy manually"></textarea>
+<p>Choose a test case for its requests. Copy tests into Postman’s post-response editor, or import a collection and its environment. Fill in missing variables and review write operations before sending. Rows show case-specific traffic. Top cards and charts summarize the entire run.</p>
+<div id=inventory><table><thead><tr><th>Status</th><th>Method</th><th>Path and samples</th><th>Cases</th><th>Calls</th><th>Errors</th><th>HTTP</th><th>Success %</th><th>p95 ms</th><th>TTFB p95 ms</th><th>Postman</th><th>Category</th><th>Host</th><th>Source</th><th>Findings</th></tr></thead><tbody></tbody></table></div></section>
+<section><h2>Recommendations</h2><p>Review · /ok · No cache policy, No nosniff header, Plain HTTP · Confirm these observations against the API contract and deployment policy.</p><p>Medium · GET http://127.0.0.1:8099/slow · Compare slow samples with upstream processing times.</p><p>Review · /slow · No cache policy, No nosniff header, Plain HTTP · Confirm these observations against the API contract and deployment policy.</p><p>Review · /auth · No cache policy, No nosniff header, Plain HTTP · Confirm these observations against the API contract and deployment policy.</p><p>High · GET http://127.0.0.1:8099/broken · {&#39;500&#39;: 3} · Check the route, upstream service and server logs.</p><p>Review · /broken · No cache policy, No nosniff header, Plain HTTP · Confirm these observations against the API contract and deployment policy.</p>
 
 
 <h2>Method</h2>Mean points per scored endpoint. Healthy 100, degraded 50, failing 0. Other states excluded. Degraded includes mixed outcomes or nearest-rank p95 above 1000 ms. Counts include browser observations. Samples show metadata only. Clock delta is local time minus HTTP Date in seconds. Cached dates may differ. Missing metrics are unverified. No write methods are replayed by Scout.</section>
 <script>
-const series=[{"codes": {"200": 2}, "host": "http://127.0.0.1:8099", "issues": ["No cache policy", "No nosniff header", "Plain HTTP"], "key": "GET http://127.0.0.1:8099/ok", "latency": {"avg": 8.71, "min": 8.71, "p50": 8.71, "p95": 8.71, "p99": 8.71, "std": 0.0}, "method": "GET", "path": "/ok", "query": [], "rate": 100.0, "samples": [{"status": 200, "time": "2026-12-17T10:40:10.826245+00:00"}, {"delta": 0.997, "ms": 8.71, "schema": {"value": "int"}, "size": 12, "status": 200, "time": "2026-12-17T10:40:12.988749+00:00", "ttfb": 8, "type": "application/json"}], "sources": ["browser", "sample"], "state": "Healthy"}, {"codes": {"200": 2}, "host": "http://127.0.0.1:8099", "issues": ["No cache policy", "No nosniff header", "Plain HTTP"], "key": "GET http://127.0.0.1:8099/slow", "latency": {"avg": 1102.89, "min": 1102.89, "p50": 1102.89, "p95": 1102.89, "p99": 1102.89, "std": 0.0}, "method": "GET", "path": "/slow", "query": [], "rate": 100.0, "samples": [{"status": 200, "time": "2026-12-17T10:40:10.828274+00:00"}, {"delta": 0.3, "ms": 1102.89, "schema": {"value": "int"}, "size": 12, "status": 200, "time": "2026-12-17T10:40:13.197976+00:00", "ttfb": 1102, "type": "application/json"}], "sources": ["browser", "sample"], "state": "Degraded"}, {"codes": {"401": 2}, "host": "http://127.0.0.1:8099", "issues": ["No cache policy", "No nosniff header", "Plain HTTP"], "key": "GET http://127.0.0.1:8099/auth", "latency": {"avg": 2.46, "min": 2.46, "p50": 2.46, "p95": 2.46, "p99": 2.46, "std": 0.0}, "method": "GET", "path": "/auth", "query": [], "rate": 0.0, "samples": [{"status": 401, "time": "2026-12-17T10:40:10.829593+00:00"}, {"delta": 0.503, "ms": 2.46, "schema": {"value": "int"}, "size": 12, "status": 401, "time": "2026-12-17T10:40:14.501438+00:00", "ttfb": 2, "type": "application/json"}], "sources": ["browser", "sample"], "state": "Auth-required"}, {"codes": {"500": 2}, "host": "http://127.0.0.1:8099", "issues": ["No cache policy", "No nosniff header", "Plain HTTP"], "key": "GET http://127.0.0.1:8099/broken", "latency": {"avg": 2.19, "min": 2.19, "p50": 2.19, "p95": 2.19, "p99": 2.19, "std": 0.0}, "method": "GET", "path": "/broken", "query": [], "rate": 0.0, "samples": [{"status": 500, "time": "2026-12-17T10:40:10.830708+00:00"}, {"delta": 0.706, "ms": 2.19, "schema": {"value": "int"}, "size": 12, "status": 500, "time": "2026-12-17T10:40:14.704391+00:00", "ttfb": 2, "type": "application/json"}], "sources": ["browser", "sample"], "state": "Failing"}],pick=document.querySelector('#pick'),line=document.querySelector('polyline')
-function plot(){const e=series[pick.selectedIndex],a=e?.samples.map(v=>v.ms).filter(Number.isFinite)||[]
+const series=[{"calls": 3, "cases": [], "category": "ok", "codes": {"200": 3}, "failures": 0, "host": "http://127.0.0.1:8099", "issues": ["No cache policy", "No nosniff header", "Plain HTTP"], "key": "GET http://127.0.0.1:8099/ok", "latency": {"avg": 8.61, "min": 2.09, "p50": 9.7, "p95": 14.04, "p99": 14.04, "std": 4.94}, "method": "GET", "path": "/ok", "query": [], "rate": 100.0, "samples": [{"ms": 9.7, "status": 200, "time": "2026-12-17T12:05:04.128110+00:00", "ttfb": 8.88}, {"delta": 0.283, "ms": 14.04, "schema": {"value": "int"}, "size": 12, "status": 200, "time": "2026-12-17T12:05:06.269831+00:00", "ttfb": 13, "type": "application/json"}, {"delta": 0.486, "ms": 2.09, "schema": {"value": "int"}, "size": 12, "status": 200, "time": "2026-12-17T12:05:06.484252+00:00", "ttfb": 2, "type": "application/json"}], "sources": ["browser", "sample"], "state": "Healthy", "timed": 3, "ttfb": {"avg": 7.96, "min": 2, "p50": 8.88, "p95": 13, "p99": 13, "std": 4.54}}, {"calls": 3, "cases": [], "category": "slow", "codes": {"200": 3}, "failures": 0, "host": "http://127.0.0.1:8099", "issues": ["No cache policy", "No nosniff header", "Plain HTTP"], "key": "GET http://127.0.0.1:8099/slow", "latency": {"avg": 1109.33, "min": 1103.42, "p50": 1112.11, "p95": 1112.45, "p99": 1112.45, "std": 4.18}, "method": "GET", "path": "/slow", "query": [], "rate": 100.0, "samples": [{"ms": 1112.11, "status": 200, "time": "2026-12-17T12:05:04.129002+00:00", "ttfb": 1111.4}, {"delta": 0.79, "ms": 1103.42, "schema": {"value": "int"}, "size": 12, "status": 200, "time": "2026-12-17T12:05:06.686942+00:00", "ttfb": 1103, "type": "application/json"}, {"delta": 0.102, "ms": 1112.45, "schema": {"value": "int"}, "size": 12, "status": 200, "time": "2026-12-17T12:05:07.990773+00:00", "ttfb": 1111, "type": "application/json"}], "sources": ["browser", "sample"], "state": "Degraded", "timed": 3, "ttfb": {"avg": 1108.47, "min": 1103, "p50": 1111, "p95": 1111.4, "p99": 1111.4, "std": 3.87}}, {"calls": 3, "cases": [], "category": "auth", "codes": {"401": 3}, "failures": 3, "host": "http://127.0.0.1:8099", "issues": ["No cache policy", "No nosniff header", "Plain HTTP"], "key": "GET http://127.0.0.1:8099/auth", "latency": {"avg": 5.02, "min": 2.03, "p50": 3.31, "p95": 9.72, "p99": 9.72, "std": 3.36}, "method": "GET", "path": "/auth", "query": [], "rate": 0.0, "samples": [{"ms": 9.72, "status": 401, "time": "2026-12-17T12:05:04.129977+00:00", "ttfb": 9.24}, {"delta": 0.307, "ms": 3.31, "schema": {"value": "int"}, "size": 12, "status": 401, "time": "2026-12-17T12:05:09.303859+00:00", "ttfb": 3, "type": "application/json"}, {"delta": 0.509, "ms": 2.03, "schema": {"value": "int"}, "size": 12, "status": 401, "time": "2026-12-17T12:05:09.507563+00:00", "ttfb": 2, "type": "application/json"}], "sources": ["browser", "sample"], "state": "Auth-required", "timed": 3, "ttfb": {"avg": 4.75, "min": 2, "p50": 3, "p95": 9.24, "p99": 9.24, "std": 3.2}}, {"calls": 3, "cases": [], "category": "broken", "codes": {"500": 3}, "failures": 3, "host": "http://127.0.0.1:8099", "issues": ["No cache policy", "No nosniff header", "Plain HTTP"], "key": "GET http://127.0.0.1:8099/broken", "latency": {"avg": 4.83, "min": 2.06, "p50": 2.24, "p95": 10.2, "p99": 10.2, "std": 3.8}, "method": "GET", "path": "/broken", "query": [], "rate": 0.0, "samples": [{"ms": 10.2, "status": 500, "time": "2026-12-17T12:05:04.130346+00:00", "ttfb": 8.1}, {"delta": 0.712, "ms": 2.06, "schema": {"value": "int"}, "size": 12, "status": 500, "time": "2026-12-17T12:05:09.710138+00:00", "ttfb": 2, "type": "application/json"}, {"delta": 0.915, "ms": 2.24, "schema": {"value": "int"}, "size": 12, "status": 500, "time": "2026-12-17T12:05:09.912632+00:00", "ttfb": 2, "type": "application/json"}], "sources": ["browser", "sample"], "state": "Failing", "timed": 3, "ttfb": {"avg": 4.03, "min": 2, "p50": 2, "p95": 8.1, "p99": 8.1, "std": 2.88}}],pick=document.querySelector('#pick'),line=document.querySelector('polyline')
+function plot(){const e=series[pick.selectedIndex],a=e?.samples.map(v=>v.ms).filter(x=>Number.isFinite(x)&&x>=0)||[]
 document.querySelector('#caption').textContent=a.length?'Samples in order · p50 '+e.latency.p50+' ms · p95 '+e.latency.p95+' ms · peak '+Math.max(...a)+' ms':'No timed samples'
 line.setAttribute('points',(a.length===1?[a[0],a[0]]:a).map((v,i,b)=>[5+790*i/(b.length-1),135-130*v/Math.max(1,...a)]).join(' '))}
 pick.onchange=plot;plot()
-const body=document.querySelector('tbody')
-document.querySelector('#find').oninput=e=>{for(const row of body.rows)row.hidden=!row.textContent.toLowerCase().includes(e.target.value.toLowerCase())}
+const $=id=>document.getElementById(id), body=document.querySelector('tbody'),reqs=[{"event": [{"listen": "test", "script": {"exec": ["pm.test(\"HTTP success\",()=\u003epm.expect(pm.response.code === 304 || (pm.response.code \u003e= 200 \u0026\u0026 pm.response.code \u003c 300)).to.be.true)", "pm.test(\"Latency\",()=\u003epm.expect(pm.response.responseTime).to.be.at.most(Number(pm.environment.get(\"latencyMs\"))))", "pm.test(\"JSON\",()=\u003epm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"json\"))", "pm.test(\"Keys\",()=\u003epm.expect(pm.response.json()).to.include.keys([\"value\"]))"], "type": "text/javascript"}}], "name": "GET /ok", "request": {"header": [{"disabled": true, "key": "Authorization", "value": "Bearer {{token}}"}], "method": "GET", "url": "{{baseUrl}}/ok"}}, {"event": [{"listen": "test", "script": {"exec": ["pm.test(\"HTTP success\",()=\u003epm.expect(pm.response.code === 304 || (pm.response.code \u003e= 200 \u0026\u0026 pm.response.code \u003c 300)).to.be.true)", "pm.test(\"Latency\",()=\u003epm.expect(pm.response.responseTime).to.be.at.most(Number(pm.environment.get(\"latencyMs\"))))", "pm.test(\"JSON\",()=\u003epm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"json\"))", "pm.test(\"Keys\",()=\u003epm.expect(pm.response.json()).to.include.keys([\"value\"]))"], "type": "text/javascript"}}], "name": "GET /slow", "request": {"header": [{"disabled": true, "key": "Authorization", "value": "Bearer {{token}}"}], "method": "GET", "url": "{{baseUrl}}/slow"}}, {"event": [{"listen": "test", "script": {"exec": ["pm.test(\"HTTP success\",()=\u003epm.expect(pm.response.code === 304 || (pm.response.code \u003e= 200 \u0026\u0026 pm.response.code \u003c 300)).to.be.true)", "pm.test(\"Latency\",()=\u003epm.expect(pm.response.responseTime).to.be.at.most(Number(pm.environment.get(\"latencyMs\"))))", "pm.test(\"JSON\",()=\u003epm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"json\"))", "pm.test(\"Keys\",()=\u003epm.expect(pm.response.json()).to.include.keys([\"value\"]))"], "type": "text/javascript"}}], "name": "GET /auth", "request": {"header": [{"disabled": true, "key": "Authorization", "value": "Bearer {{token}}"}], "method": "GET", "url": "{{baseUrl}}/auth"}}, {"event": [{"listen": "test", "script": {"exec": ["pm.test(\"HTTP success\",()=\u003epm.expect(pm.response.code === 304 || (pm.response.code \u003e= 200 \u0026\u0026 pm.response.code \u003c 300)).to.be.true)", "pm.test(\"Latency\",()=\u003epm.expect(pm.response.responseTime).to.be.at.most(Number(pm.environment.get(\"latencyMs\"))))", "pm.test(\"JSON\",()=\u003epm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"json\"))", "pm.test(\"Keys\",()=\u003epm.expect(pm.response.json()).to.include.keys([\"value\"]))"], "type": "text/javascript"}}], "name": "GET /broken", "request": {"header": [{"disabled": true, "key": "Authorization", "value": "Bearer {{token}}"}], "method": "GET", "url": "{{baseUrl}}/broken"}}],info={"name": "API Scout", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},limit=1000
+const filters={},fields={case:'Cases',category:'Categories',method:'Methods',host:'Hosts',source:'Sources',state:'Statuses',code:'HTTP codes'}
+function values(e,k){return k==='case'?e.cases:k==='source'?e.sources:k==='code'?Object.keys(e.codes):[e[k]]}
+for(const [k,label] of Object.entries(fields)){
+ const sel=document.createElement('select');sel.id='by-'+k;sel.setAttribute('aria-label',label);sel.add(new Option('All '+label.toLowerCase(),''))
+ for(const value of [...new Set(series.flatMap(e=>values(e,k)))].sort())sel.add(new Option(value,value))
+ filters[k]=sel;sel.onchange=draw;$('filters').insertBefore(sel,$('errors'))
+}
+let failed=false,shown=[]
+const ok=s=>!s.error&&(s.status===304||s.status>=200&&s.status<300)
+const bad=s=>!!s.error||s.status>=400
+function quantile(rows,k){const a=rows.map(s=>s[k]).filter(x=>Number.isFinite(x)&&x>=0).sort((a,b)=>a-b);return a[Math.ceil(a.length*.95)-1]??'—'}
+function pack(ids){return JSON.stringify({info:{...info,name:'API Scout · '+(filters.case.value||'Selection')},item:ids.map(i=>reqs[i])},null,2)}
+async function copy(text){
+ $('output').hidden=true
+ try{await navigator.clipboard.writeText(text);$('notice').textContent='Copied to clipboard'}
+ catch{$('output').value=text;$('output').hidden=false;$('output').select();$('notice').textContent='Press Ctrl+C to copy the selected text'}
+}
+function save(ids){
+ const link=document.createElement('a');link.download=(filters.case.value||'API-Scout')+'.postman_collection.json'
+ link.href=URL.createObjectURL(new Blob([pack(ids)],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+}
+function btn(td,name,fn){const b=document.createElement('button');b.textContent=name;b.onclick=fn;td.append(b)}
+function draw(){
+ shown=[];body.replaceChildren();$('notice').textContent='';$('output').hidden=true
+ let total=0,errors=0
+ series.forEach((e,i)=>{
+ if(!(e.key+' '+e.issues.join(' ')).toLowerCase().includes($('find').value.toLowerCase()))return
+ for(const k of ['method','category','host','source','case'])if(filters[k].value&&!values(e,k).includes(filters[k].value))return
+ const samples=e.samples.filter(s=>!filters.case.value||s.case===filters.case.value)
+ const n=samples.length,good=samples.filter(ok).length,err=samples.filter(bad).length,p95=quantile(samples,'ms')
+ const codes=[...new Set(samples.map(s=>String(s.status||'no response')))]
+ const state=!filters.case.value?e.state:!n?'Unknown':samples.every(s=>[401,403].includes(s.status))?'Auth-required':!good?(err||samples.some(s=>s.status)?'Failing':'Unknown'):good<n||p95>limit?'Degraded':'Healthy'
+ if(filters.state.value&&state!==filters.state.value||filters.code.value&&!codes.includes(filters.code.value)||failed&&!err)return
+ shown.push(i);total+=n;errors+=err
+ const tr=body.insertRow();tr.className=err?'bad':state==='Degraded'?'warn':''
+ const cell=v=>{const td=tr.insertCell();td.textContent=v;return td}
+ cell(state);cell(e.method)
+ const details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre')
+ summary.textContent=e.path;pre.textContent=JSON.stringify(samples,null,2);details.append(summary,pre);cell('').append(details)
+ cell(filters.case.value||e.cases.join(', ')||'—');cell(n);cell(err);cell(codes.join(', '));cell(n?(good*100/n).toFixed(1):'—');cell(p95);cell(quantile(samples,'ttfb'))
+ const actions=cell('');btn(actions,'Copy tests',()=>copy(reqs[i].event[0].script.exec.join('\n')));btn(actions,'Copy request',()=>copy(pack([i])));btn(actions,'Download',()=>save([i]))
+ cell(e.category);cell(e.host);cell(e.sources.join(', '));cell(e.issues.join(', '))
+ })
+ $('totals').textContent=shown.length+' endpoints · '+total+' samples · '+errors+' errors'
+ $('copySet').disabled=$('saveSet').disabled=!shown.length
+ $('errors').setAttribute('aria-pressed',String(failed))
+}
+$('copySet').onclick=()=>copy(pack(shown));$('saveSet').onclick=()=>save(shown)
+$('find').oninput=draw;$('errors').onclick=()=>{failed=!failed;draw()}
+$('reset').onclick=()=>{for(const f of Object.values(filters))f.value='';$('find').value='';failed=false;draw()}
+const requested=new URLSearchParams(location.search).get('case')
+if(requested){if(!series.some(e=>e.cases.includes(requested)))filters.case.add(new Option(requested,requested));filters.case.value=requested;$('cases').scrollIntoView()}
+draw()
 document.querySelectorAll('th').forEach((th,i)=>{let dir=-1;th.onclick=()=>{dir*=-1;for(const row of [...body.rows].sort((a,b)=>dir*a.cells[i].innerText.localeCompare(b.cells[i].innerText,undefined,{numeric:true})))body.append(row)}})
 </script></html>

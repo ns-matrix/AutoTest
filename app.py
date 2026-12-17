@@ -269,6 +269,11 @@ async def execute(rid,cfg):
                         c['steps'].append(f'Observe fetch and XHR traffic for {cfg.api_window} seconds')
                         await asyncio.sleep(cfg.api_window)
                     await asyncio.sleep(.8)
+                    if i==1 and s.action=='navigate':
+                        try:
+                            from apiscout.core import navigation
+                            run['navigation']=await navigation(page)
+                        except Exception:log('Timing','Page timing unavailable')
                     if linked_before is not None and c['status']!='SKIPPED':
                         try:
                             await measure(page,c,linked_before,d,i)
@@ -455,7 +460,7 @@ async def execute(rid,cfg):
             try:
                 audit.save(d)
                 from apiscout.core import studio
-                await asyncio.to_thread(studio,d,audit.rows)
+                await asyncio.to_thread(studio,d,audit.rows,run.get("navigation"))
                 log('API','Browser checks '+str(run['api_summary']))
             except Exception as exc:log('API error',str(exc)[:180])
         run.update(status=outcome,current=outcome,finished=stamp(),duration_ms=round(1000*(time.monotonic()-started)),summary=metrics(run))

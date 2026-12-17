@@ -4,30 +4,95 @@
 @media(prefers-color-scheme:dark){:root{--bg:#0c1927;--card:#16283b;--ink:#ecf7fa;--line:#38536a;--accent:#60e4c2}}
 body{background:var(--bg);color:var(--ink);font:15px/1.55 system-ui;max-width:1250px;margin:auto;padding:3%}article,section{background:var(--card);padding:18px;border-radius:13px;margin:12px 0;overflow:auto}header{background:#102e43;color:white;padding:24px;border-radius:14px}h1,h2{margin:6px 0}small,a{color:var(--accent)}header a{color:#78ecd3}b{display:block;font-size:24px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(144px,1fr));gap:9px}input,select,button{font:inherit;border:1px solid var(--line);border-radius:6px;padding:7px;max-width:100%}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:10px;text-align:left;border-bottom:1px solid var(--line)}summary,th{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere}svg{display:block;width:100%}details{max-width:490px;overflow-wrap:anywhere}
 @media print{input,button,select{display:none}section{overflow:visible}table{font-size:9px}body{padding:0}}
+tr.bad{background:#ffeded;color:#81132c}tr.bad td:first-child{border-left:4px solid #bb2648}tr.warn{background:#fff1ce;color:#714200}
+#filters,.actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0}button{cursor:pointer}#errors[aria-pressed=true]{background:#ad1437;color:white}#output{display:block;width:95%;height:120px}#output[hidden]{display:none}td button{white-space:nowrap;margin:2px}#totals{font-weight:650}td{vertical-align:top}#inventory{max-height:70vh;overflow:auto}th{background:var(--card);position:sticky;top:0}
+@media print{ #inventory{max-height:none;overflow:visible}}
 </style>
 <header>API SCOUT / HEALTH REVIEW<h1>{{d.target|default('Captured traffic')}}</h1>{{d.time}} · {{d.duration|default('—')}} s<br>
 <a download href="postman/collection.json">Postman collection</a> · <a download href="postman/environment.json">Environment</a> · <a href="report.json">JSON</a> · <a href="endpoints.csv">CSV</a> · <a href="report.md">Markdown</a></header>
 <div class=grid><article>Healthy %<b>{{d.healthy_pct}}</b></article><article>Avg p95 ms<b>{{d.avg95}}</b></article><article>Health score<b>{{d.score}}</b></article><article>Endpoints<b>{{items|length}}</b></article>
 {% for state in ['Healthy','Degraded','Failing','Auth-required','Not testable','Unknown'] %}<article>{{state}}<b>{{d.counts.get(state,0)}}</b></article>{% endfor %}</div>
+{% if d.navigation %}<section><h2>Page load · ms from navigation start</h2>
+First byte <strong>{{d.navigation.first_byte or '—'}}</strong> · DOM ready <strong>{{d.navigation.dom_ready or '—'}}</strong> · Load event <strong>{{d.navigation.load or '—'}}</strong>
+<p>Missing events were unavailable at capture. Later asynchronous data may still be loading.</p></section>{% endif %}
 <section><h2>Status and response time</h2>
 <svg viewBox="0 0 100 2" role=img aria-label="Status distribution">{% set ns=namespace(x=0) %}{% for state,count in d.counts.items() %}{% set w=count*100/items|length %}<rect x="{{ns.x}}" width="{{w}}" height="2" fill="{{ {'Healthy':'#10ad91','Failing':'#df5161','Degraded':'#efa735','Auth-required':'#7d6bd9'}.get(state,'#93a3ae') }}"><title>{{state}} {{count}}</title></rect>{% set ns.x=ns.x+w %}{% endfor %}</svg>
 <p><select id=pick aria-label="Endpoint">{% for e in items %}<option>{{e.key}}</option>{% endfor %}</select></p><p id=caption></p>
 <svg id=chart viewBox="0 0 800 140"><polyline stroke="var(--accent)" stroke-width="3" fill="none"/></svg></section>
 <section><h2>Working</h2>{% for e in items if e.state=='Healthy' %}<div>{{e.key}}</div>{% endfor %}
 <h2>Review</h2>{% for e in items if e.state!='Healthy' %}<div>{{e.state}} · {{e.key}} · {{e.codes}}</div>{% endfor %}</section>
-<section><h2>Endpoints</h2><input id=find placeholder="Filter by path or status"><table><thead><tr>{% for label in ['Method','Host','Path and samples','Source','Status','Success %','p95 ms','Bytes','Findings'] %}<th>{{label}}</th>{% endfor %}</tr></thead><tbody>
-{% for e in items %}<tr><td>{{e.method}}</td><td>{{e.host}}</td><td><details><summary>{{e.path}}</summary><pre>{{e.samples|tojson(indent=2)}}</pre></details></td><td>{{e.sources|join(', ')}}</td><td>{{e.state}}</td><td>{{e.rate if e.rate!=none else '—'}}</td><td>{{e.latency.get('p95','—')}}</td><td>{{e.samples|selectattr('size','defined')|map(attribute='size')|max|default('—')}}</td><td>{{e.issues|join(', ')}}</td></tr>{% endfor %}</tbody></table></section>
+<section id="cases"><h2>Endpoint coverage</h2>
+{% set c=d.coverage %}
+<p>{{c.observed}} unique observed endpoints · {{c.requests}} samples · {{c.failures}} HTTP or network errors · {{c.timed}} timed samples</p>
+<p>{% if c.documented %}{{c.matched}} of {{c.documented}} documented operations observed ({{c.percent}}%).{% else %}Site total unknown. Supply a matching OpenAPI file to measure documented coverage.{% endif %} Grouped by origin, method and normalized path. Timing coverage is not a measurement of accuracy.</p>
+<div id=filters><input id=find aria-label="Search endpoints" placeholder="Search path or host"><button id=errors aria-pressed=false>Failures only</button><button id=reset>Reset</button></div>
+<p id=totals></p><div class=actions><button id=copySet>Copy filtered collection</button><button id=saveSet>Download filtered collection</button><a href="postman/environment.json" download>Environment</a></div>
+<p id=notice role=status></p><textarea readonly hidden id=output aria-label="Copy manually"></textarea>
+<p>Choose a test case for its requests. Copy tests into Postman’s post-response editor, or import a collection and its environment. Fill in missing variables and review write operations before sending. Rows show case-specific traffic. Top cards and charts summarize the entire run.</p>
+<div id=inventory><table><thead><tr>{% for label in ['Status','Method','Path and samples','Cases','Calls','Errors','HTTP','Success %','p95 ms','TTFB p95 ms','Postman','Category','Host','Source','Findings'] %}<th>{{label}}</th>{% endfor %}</tr></thead><tbody></tbody></table></div></section>
 <section><h2>Recommendations</h2>{% for e in items %}{% if e.state=='Failing' %}<p>High · {{e.key}} · {{e.codes}} · Check the route, upstream service and server logs.</p>{% elif e.state=='Degraded' %}<p>Medium · {{e.key}} · Compare slow samples with upstream processing times.</p>{% endif %}{% if e.issues %}<p>Review · {{e.path}} · {{e.issues|join(', ')}} · Confirm these observations against the API contract and deployment policy.</p>{% endif %}{% endfor %}
 {% if d.diff %}<h2>Baseline comparison</h2><pre>{{d.diff|tojson(indent=2)}}</pre>{% endif %}
 {% if 'spec' in items|map(attribute='sources')|sum(start=[]) %}<h2>Contract comparison</h2>{% for e in items %}{% if e.sources==['spec'] %}<p>Documented only · {{e.key}}</p>{% elif 'spec' not in e.sources %}<p>Observed only · {{e.key}}</p>{% endif %}{% endfor %}{% endif %}
 <h2>Method</h2>Mean points per scored endpoint. Healthy 100, degraded 50, failing 0. Other states excluded. Degraded includes mixed outcomes or nearest-rank p95 above {{d.limit}} ms. Counts include browser observations. Samples show metadata only. Clock delta is local time minus HTTP Date in seconds. Cached dates may differ. Missing metrics are unverified. No write methods are replayed by Scout.</section>
 <script>
 const series={{items|tojson}},pick=document.querySelector('#pick'),line=document.querySelector('polyline')
-function plot(){const e=series[pick.selectedIndex],a=e?.samples.map(v=>v.ms).filter(Number.isFinite)||[]
+function plot(){const e=series[pick.selectedIndex],a=e?.samples.map(v=>v.ms).filter(x=>Number.isFinite(x)&&x>=0)||[]
 document.querySelector('#caption').textContent=a.length?'Samples in order · p50 '+e.latency.p50+' ms · p95 '+e.latency.p95+' ms · peak '+Math.max(...a)+' ms':'No timed samples'
 line.setAttribute('points',(a.length===1?[a[0],a[0]]:a).map((v,i,b)=>[5+790*i/(b.length-1),135-130*v/Math.max(1,...a)]).join(' '))}
 pick.onchange=plot;plot()
-const body=document.querySelector('tbody')
-document.querySelector('#find').oninput=e=>{for(const row of body.rows)row.hidden=!row.textContent.toLowerCase().includes(e.target.value.toLowerCase())}
+const $=id=>document.getElementById(id), body=document.querySelector('tbody'),reqs={{requests|tojson}},info={{info|tojson}},limit={{d.limit|tojson}}
+const filters={},fields={case:'Cases',category:'Categories',method:'Methods',host:'Hosts',source:'Sources',state:'Statuses',code:'HTTP codes'}
+function values(e,k){return k==='case'?e.cases:k==='source'?e.sources:k==='code'?Object.keys(e.codes):[e[k]]}
+for(const [k,label] of Object.entries(fields)){
+ const sel=document.createElement('select');sel.id='by-'+k;sel.setAttribute('aria-label',label);sel.add(new Option('All '+label.toLowerCase(),''))
+ for(const value of [...new Set(series.flatMap(e=>values(e,k)))].sort())sel.add(new Option(value,value))
+ filters[k]=sel;sel.onchange=draw;$('filters').insertBefore(sel,$('errors'))
+}
+let failed=false,shown=[]
+const ok=s=>!s.error&&(s.status===304||s.status>=200&&s.status<300)
+const bad=s=>!!s.error||s.status>=400
+function quantile(rows,k){const a=rows.map(s=>s[k]).filter(x=>Number.isFinite(x)&&x>=0).sort((a,b)=>a-b);return a[Math.ceil(a.length*.95)-1]??'—'}
+function pack(ids){return JSON.stringify({info:{...info,name:'API Scout · '+(filters.case.value||'Selection')},item:ids.map(i=>reqs[i])},null,2)}
+async function copy(text){
+ $('output').hidden=true
+ try{await navigator.clipboard.writeText(text);$('notice').textContent='Copied to clipboard'}
+ catch{$('output').value=text;$('output').hidden=false;$('output').select();$('notice').textContent='Press Ctrl+C to copy the selected text'}
+}
+function save(ids){
+ const link=document.createElement('a');link.download=(filters.case.value||'API-Scout')+'.postman_collection.json'
+ link.href=URL.createObjectURL(new Blob([pack(ids)],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
+}
+function btn(td,name,fn){const b=document.createElement('button');b.textContent=name;b.onclick=fn;td.append(b)}
+function draw(){
+ shown=[];body.replaceChildren();$('notice').textContent='';$('output').hidden=true
+ let total=0,errors=0
+ series.forEach((e,i)=>{
+ if(!(e.key+' '+e.issues.join(' ')).toLowerCase().includes($('find').value.toLowerCase()))return
+ for(const k of ['method','category','host','source','case'])if(filters[k].value&&!values(e,k).includes(filters[k].value))return
+ const samples=e.samples.filter(s=>!filters.case.value||s.case===filters.case.value)
+ const n=samples.length,good=samples.filter(ok).length,err=samples.filter(bad).length,p95=quantile(samples,'ms')
+ const codes=[...new Set(samples.map(s=>String(s.status||'no response')))]
+ const state=!filters.case.value?e.state:!n?'Unknown':samples.every(s=>[401,403].includes(s.status))?'Auth-required':!good?(err||samples.some(s=>s.status)?'Failing':'Unknown'):good<n||p95>limit?'Degraded':'Healthy'
+ if(filters.state.value&&state!==filters.state.value||filters.code.value&&!codes.includes(filters.code.value)||failed&&!err)return
+ shown.push(i);total+=n;errors+=err
+ const tr=body.insertRow();tr.className=err?'bad':state==='Degraded'?'warn':''
+ const cell=v=>{const td=tr.insertCell();td.textContent=v;return td}
+ cell(state);cell(e.method)
+ const details=document.createElement('details'),summary=document.createElement('summary'),pre=document.createElement('pre')
+ summary.textContent=e.path;pre.textContent=JSON.stringify(samples,null,2);details.append(summary,pre);cell('').append(details)
+ cell(filters.case.value||e.cases.join(', ')||'—');cell(n);cell(err);cell(codes.join(', '));cell(n?(good*100/n).toFixed(1):'—');cell(p95);cell(quantile(samples,'ttfb'))
+ const actions=cell('');btn(actions,'Copy tests',()=>copy(reqs[i].event[0].script.exec.join('\n')));btn(actions,'Copy request',()=>copy(pack([i])));btn(actions,'Download',()=>save([i]))
+ cell(e.category);cell(e.host);cell(e.sources.join(', '));cell(e.issues.join(', '))
+ })
+ $('totals').textContent=shown.length+' endpoints · '+total+' samples · '+errors+' errors'
+ $('copySet').disabled=$('saveSet').disabled=!shown.length
+ $('errors').setAttribute('aria-pressed',String(failed))
+}
+$('copySet').onclick=()=>copy(pack(shown));$('saveSet').onclick=()=>save(shown)
+$('find').oninput=draw;$('errors').onclick=()=>{failed=!failed;draw()}
+$('reset').onclick=()=>{for(const f of Object.values(filters))f.value='';$('find').value='';failed=false;draw()}
+const requested=new URLSearchParams(location.search).get('case')
+if(requested){if(!series.some(e=>e.cases.includes(requested)))filters.case.add(new Option(requested,requested));filters.case.value=requested;$('cases').scrollIntoView()}
+draw()
 document.querySelectorAll('th').forEach((th,i)=>{let dir=-1;th.onclick=()=>{dir*=-1;for(const row of [...body.rows].sort((a,b)=>dir*a.cells[i].innerText.localeCompare(b.cells[i].innerText,undefined,{numeric:true})))body.append(row)}})
 </script></html>

@@ -41,3 +41,36 @@ def test_spec_and_diff(tmp_path):
     build(tmp_path,[dict(url='https://local.invalid/users/2',method='GET',status=200)])
     build(tmp_path,[dict(url='https://local.invalid/users/4',method='GET',status=500)],baseline=tmp_path/'report.json')
     assert json.loads((tmp_path/'report.json').read_text())['diff']['regressions']==['GET https://local.invalid/users/{id}']
+
+@pytest.mark.skipif(not os.environ.get('AUTOTEST_BROWSER'),reason='Chromium required')
+def test_case_filters(tmp_path):
+    from playwright.sync_api import sync_playwright
+    from jsonschema import Draft7Validator
+    from apiscout.core import ROOT
+    url='https://demo.test/api/v1/quotes/123'
+    build(tmp_path,[dict(url=url,method='GET',source='spec'),
+                    dict(url=url,method='GET',case='TC-001',status=200,ms=42),
+                    dict(url=url,method='GET',case='TC-002',status=500,ms=400),
+                    dict(url='https://demo.test/orders',method='POST',case='TC-001',status=403)])
+    data=json.loads((tmp_path/'report.json').read_text())
+    assert data['coverage']==dict(documented=1,observed=2,matched=1,percent=100.0,requests=3,timed=2,failures=2)
+    with sync_playwright() as pw:
+        b=pw.chromium.launch(executable_path=os.environ['AUTOTEST_BROWSER'])
+        p=b.new_page()
+        p.set_default_timeout(3000)
+        p.goto((tmp_path/'report.html').as_uri()+'?case=TC-001')
+        assert p.locator('tbody tr').count()==2
+        p.locator('#errors').click()
+        assert p.locator('tbody tr.bad').count()==1
+        assert 'POST' in p.locator('tbody').inner_text()
+        p.locator('#by-case').select_option('TC-002')
+        p.locator('#by-category').select_option('quotes')
+        assert '500' in p.locator('tbody').inner_text()
+        p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
+        p.get_by_text('Copy tests',exact=True).click()
+        assert 'pm.test' in p.locator('#output').input_value()
+        with p.expect_download() as event:p.locator('#saveSet').click()
+        coll=json.loads(event.value.path().read_text())
+        Draft7Validator(json.loads((ROOT/'schema.json').read_text())).validate(coll)
+        assert len(coll['item'])==1 and coll['item'][0]['request']['method']=='GET'
+        b.close()
