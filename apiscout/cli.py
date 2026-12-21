@@ -53,6 +53,7 @@ async def capture(url:str,window:int,headers:dict)->tuple:
     target=origin(url)
     blocked=set()
     events=[]
+    timing={}
     urls={}
     async with async_playwright() as pw:
         browser=await pw.chromium.launch(executable_path=os.getenv('AUTOTEST_BROWSER') or None,
@@ -68,6 +69,9 @@ async def capture(url:str,window:int,headers:dict)->tuple:
             api=req.resource_type in ('xhr','fetch','eventsource')
             if api:
                 row=record(req.method,req.url,status=None,time=datetime.now(timezone.utc).isoformat())
+                from .templates import capture as capture_template
+                try:row['template']=capture_template(req,f'API-{len(events)+1:04}')
+                except Exception:pass
                 events.append(row)
                 if req.method in SAFE:urls[req]=row
             if req.method not in SAFE:return await r.abort()
@@ -88,15 +92,26 @@ async def capture(url:str,window:int,headers:dict)->tuple:
         await ctx.route_web_socket('**/*',ws)
         def response(resp):
             if resp.request in urls:urls[resp.request]['status']=resp.status
+        def finished(req):
+            if req not in urls:return
+            t=req.timing
+            if t['responseEnd']>=0:urls[req]['ms']=round(t['responseEnd'],2)
+            if t['responseStart']>=0:urls[req]['ttfb']=round(t['responseStart'],2)
+        def failed(req):
+            if req in urls:urls[req]['error']='transport'
+        ctx.on('requestfinished',finished)
+        ctx.on('requestfailed',failed)
         ctx.on('response',response)
         page=await ctx.new_page()
         try:
             await page.goto(url,wait_until='domcontentloaded',timeout=20000)
             await page.mouse.wheel(0,700)
             await page.wait_for_timeout(window*1000)
+            from .core import navigation
+            timing=await navigation(page)
         except Exception:blocked.add('navigation error')
         await browser.close()
-    return events,list(dict.fromkeys((r.method,r.url) for r in urls if r.resource_type!='eventsource')),sorted(blocked)
+    return events,list(dict.fromkeys((r.method,r.url) for r in urls if r.resource_type!='eventsource')),sorted(blocked),timing
 
 async def sample(client:httpx.AsyncClient,method:str,url:str)->dict:
     row=record(method,url,source='sample',time=datetime.now(timezone.utc).isoformat(),status=None)
@@ -126,12 +141,12 @@ async def sample(client:httpx.AsyncClient,method:str,url:str)->dict:
     return row,delay
 
 async def scan_live(url,window,runs,rate,headers,out):
-    rows,targets,blocked=await capture(url,window,headers)
+    rows,targets,blocked,timing=await capture(url,window,headers)
     write(out/'network.json',dict(origin=origin(url),blocked=blocked,scope='Playwright routing and HTTP sampler only'))
     write(out/'capture.har',{'log':{'version':'1.2','creator':{'name':'API Scout','version':'1'},'entries':[
-        dict(startedDateTime=r['time'],time=0,request=dict(method=r['method'],url=r['url'],httpVersion='',headers=[],cookies=[],queryString=[dict(name=k,value='') for k in r['query']],headersSize=-1,bodySize=-1),
+        dict(startedDateTime=r['time'],time=r.get('ms',0),_missingTiming='ms' not in r,request=dict(method=r['method'],url=r['url'],httpVersion='',headers=[],cookies=[],queryString=[dict(name=k,value='') for k in r['query']],headersSize=-1,bodySize=-1),
         response=dict(status=r['status'] or 0,statusText='',httpVersion='',headers=[],cookies=[],content=dict(size=0,mimeType=''),redirectURL='',headersSize=-1,bodySize=-1),
-        cache={},timings=dict(send=0,wait=0,receive=0)) for r in rows]}})
+        cache={},timings=dict(send=0,wait=r.get('ms',0),receive=0)) for r in rows]}})
     async with httpx.AsyncClient(trust_env=False,follow_redirects=False,timeout=10,headers=headers) as client:
         seen=set()
         for method,address in targets:
@@ -141,9 +156,9 @@ async def scan_live(url,window,runs,rate,headers,out):
             for n in range(runs):
                 row,delay=await sample(client,method,address)
                 rows.append(row)
-                if delay>60:return rows
+                if delay>60:return rows,timing
                 await asyncio.sleep(max(1/rate,delay,2**min(n,5) if delay else 0))
-    return rows
+    return rows,timing
 
 @app.command()
 def scan(url:str,out:Path=Path('out'),runs:int=typer.Option(5,min=0,max=30),rate:int=typer.Option(5,min=1,max=10),
@@ -156,8 +171,11 @@ def scan(url:str,out:Path=Path('out'),runs:int=typer.Option(5,min=0,max=30),rate
     limit=int(yaml.safe_load(config.read_text())['slow_ms']) if config else 1000
     if spec_only and not spec:raise typer.BadParameter('Provide --spec')
     rows=spec_rows(spec,target) if spec else []
-    if not spec_only:rows+=asyncio.run(scan_live(url,window,runs,rate,headers_for(auth_file,target),out))
-    build(out,rows,limit,baseline,target=target,duration=round(time.monotonic()-start,2))
+    timing={}
+    if not spec_only:
+        observed,timing=asyncio.run(scan_live(url,window,runs,rate,headers_for(auth_file,target),out))
+        rows+=observed
+    build(out,rows,limit,baseline,navigation=timing,target=target,duration=round(time.monotonic()-start,2))
     typer.echo(str(out/'report.html'))
     if offline_check and not spec_only:offline_check_run(out)
 
@@ -177,7 +195,7 @@ def import_har(file:Path,out:Path=Path('out'),baseline:Path|None=None):
     for e in json.loads(file.read_text(encoding='utf8'))['log']['entries']:
         req=e['request']
         if not req['url'].startswith(('http://','https://')):continue
-        r=record(req['method'],req['url'],source='HAR',status=e['response']['status'],ms=e.get('time'))
+        r=record(req['method'],req['url'],source='HAR',time=e.get('startedDateTime'),status=e['response']['status'],ms=None if e.get('_missingTiming') else e.get('time'))
         r['query']+= [x['name'] for x in req.get('queryString',[])]
         rows.append(r)
     build(out,rows,baseline=baseline)

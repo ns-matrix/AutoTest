@@ -1,5 +1,5 @@
-method,host,path,state,rate,latency,codes,issues
-GET,http://127.0.0.1:8099,/ok,Healthy,100.0,"{'min': 8.71, 'avg': 8.71, 'std': 0.0, 'p50': 8.71, 'p95': 8.71, 'p99': 8.71}",{'200': 2},"['No cache policy', 'No nosniff header', 'Plain HTTP']"
-GET,http://127.0.0.1:8099,/slow,Degraded,100.0,"{'min': 1102.89, 'avg': 1102.89, 'std': 0.0, 'p50': 1102.89, 'p95': 1102.89, 'p99': 1102.89}",{'200': 2},"['No cache policy', 'No nosniff header', 'Plain HTTP']"
-GET,http://127.0.0.1:8099,/auth,Auth-required,0.0,"{'min': 2.46, 'avg': 2.46, 'std': 0.0, 'p50': 2.46, 'p95': 2.46, 'p99': 2.46}",{'401': 2},"['No cache policy', 'No nosniff header', 'Plain HTTP']"
-GET,http://127.0.0.1:8099,/broken,Failing,0.0,"{'min': 2.19, 'avg': 2.19, 'std': 0.0, 'p50': 2.19, 'p95': 2.19, 'p99': 2.19}",{'500': 2},"['No cache policy', 'No nosniff header', 'Plain HTTP']"
+method,host,path,state,rate,category,cases,calls,failures,timed,latency,ttfb,codes,issues
+GET,http://127.0.0.1:8099,/ok,Healthy,100.0,ok,[],3,0,3,"{'min': 2.75, 'avg': 6.81, 'std': 3.18, 'p50': 7.18, 'p95': 10.51, 'p99': 10.51}","{'min': 2, 'avg': 5.7, 'std': 2.91, 'p50': 6, 'p95': 9.11, 'p99': 9.11}",{'200': 3},"['No cache policy', 'No nosniff header', 'Plain HTTP']"
+GET,http://127.0.0.1:8099,/slow,Degraded,100.0,slow,[],3,0,3,"{'min': 1103.14, 'avg': 1106.06, 'std': 3.51, 'p50': 1104.05, 'p95': 1111.0, 'p99': 1111.0}","{'min': 1103, 'avg': 1105.33, 'std': 3.3, 'p50': 1103, 'p95': 1109.99, 'p99': 1109.99}",{'200': 3},"['No cache policy', 'No nosniff header', 'Plain HTTP']"
+GET,http://127.0.0.1:8099,/auth,Auth-required,0.0,auth,[],3,3,3,"{'min': 2.97, 'avg': 6.75, 'std': 5.29, 'p50': 3.05, 'p95': 14.23, 'p99': 14.23}","{'min': 2, 'avg': 6.1, 'std': 5.11, 'p50': 3, 'p95': 13.31, 'p99': 13.31}",{'401': 3},"['No cache policy', 'No nosniff header', 'Plain HTTP']"
+GET,http://127.0.0.1:8099,/broken,Failing,0.0,broken,[],3,3,3,"{'min': 3.35, 'avg': 7.54, 'std': 4.9, 'p50': 4.85, 'p95': 14.41, 'p99': 14.41}","{'min': 3, 'avg': 6.82, 'std': 4.71, 'p50': 4, 'p95': 13.46, 'p99': 13.46}",{'500': 3},"['No cache policy', 'No nosniff header', 'Plain HTTP']"

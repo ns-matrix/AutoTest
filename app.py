@@ -1,4 +1,5 @@
 import flow_graph
+import dashboard
 from api_audit import Audit
 import runtime_links
 from nse_profile import validate_target, verify_data
@@ -109,6 +110,13 @@ from dependency import discover, candidates, SNAPSHOT, changes
 from upgrade import caption, contextual, vision_config, workflow_groups
 
 async def execute(rid,cfg):
+    try:
+        await execute_run(rid,cfg)
+    except Exception as exc:
+        runs[rid].update(status='error',current='Report or execution failed',error=type(exc).__name__)
+        log('Program error',f'{rid} · {type(exc).__name__}')
+
+async def execute_run(rid,cfg):
     run=runs[rid]; active.set(run); d=REPORTS/rid; d.mkdir(); pending=set(); api=[]; audit=None
     driver=None
     use_driver=bool(run.get('baseline') and cfg.replay_engine=='selenium')
@@ -136,6 +144,7 @@ async def execute(rid,cfg):
                 else:
                     page=await browser.new_page(service_workers='block' if os.getenv('AUTOTEST_OFFLINE')=='1' else 'allow',viewport={'width':1280,'height':800})
                 await guard(page)
+                await page.add_init_script('('+flow_graph.PROFILE+')()')
                 page.on('pageerror',lambda err:log('Browser error',str(err)[:400]))
                 page.on('requestfailed',lambda req:log('Network',safe_url(req.url)+' '+str(req.failure)))
                 log('System','Chromium '+browser.version)
@@ -269,6 +278,11 @@ async def execute(rid,cfg):
                         c['steps'].append(f'Observe fetch and XHR traffic for {cfg.api_window} seconds')
                         await asyncio.sleep(cfg.api_window)
                     await asyncio.sleep(.8)
+                    if i==1 and s.action=='navigate':
+                        try:
+                            from apiscout.core import navigation
+                            run['navigation']=await navigation(page)
+                        except Exception:log('Timing','Page timing unavailable')
                     if linked_before is not None and c['status']!='SKIPPED':
                         try:
                             await measure(page,c,linked_before,d,i)
@@ -455,10 +469,12 @@ async def execute(rid,cfg):
             try:
                 audit.save(d)
                 from apiscout.core import studio
-                await asyncio.to_thread(studio,d,audit.rows)
+                await asyncio.to_thread(studio,d,audit.rows,run.get("navigation"))
                 log('API','Browser checks '+str(run['api_summary']))
             except Exception as exc:log('API error',str(exc)[:180])
-        run.update(status=outcome,current=outcome,finished=stamp(),duration_ms=round(1000*(time.monotonic()-started)),summary=metrics(run))
+        live=run
+        live['current']='Saving reports'
+        run=dict(live,status=outcome,current=outcome,finished=stamp(),duration_ms=round(1000*(time.monotonic()-started)),summary=metrics(run))
         log('System',outcome+' '+json.dumps(run['summary']))
         try:
             await asyncio.to_thread(flow_graph.save,d,dom_rows,run)
@@ -474,7 +490,23 @@ async def execute(rid,cfg):
         (d/'structure.json').write_text(json.dumps(run.get('groups',[]),indent=2),encoding='utf8')
         (d/'events.json').write_text(json.dumps(run.get('logs',[]),indent=2),encoding='utf8')
         (d/'plan.json').write_text(json.dumps(run.get('workflow',[]),indent=2),encoding='utf8')
-        render(run,d); (d/'result.json').write_text(json.dumps(run,indent=2),encoding='utf8')
+        dashboard.export_cases(d,run)
+        render(run,d)
+        temp=d/'result.partial'
+        temp.write_text(json.dumps(run,indent=2),encoding='utf8')
+        temp.replace(d/'result.json')
+        live.update(run)
+
+@app.get('/dashboard',response_class=HTMLResponse)
+def dashboard_page():
+    return (ROOT/'dashboard.html').read_text(encoding='utf8')
+
+@app.get('/overview/{rid}')
+def summary_page(rid:str):
+    if not re.fullmatch('[a-f0-9]{12}',rid):raise HTTPException(404,'Unknown run')
+    try:return dashboard.overview(REPORTS/rid)
+    except (OSError,ValueError,TypeError,KeyError):raise HTTPException(404,'Report unavailable or invalid')
+
 @app.post('/run')
 async def start(cfg:Run):
     check_url(cfg.url)
@@ -637,3 +669,6 @@ async def live_events():
             await asyncio.sleep(.5)
             idle+=1
     return StreamingResponse(stream_events(),media_type='text/event-stream',headers={'Cache-Control':'no-store','X-Accel-Buffering':'no'})
+
+from rest_client import router as client_router
+app.include_router(client_router)

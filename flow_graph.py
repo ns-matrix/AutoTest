@@ -4,7 +4,19 @@ from pathlib import Path
 from anytree import Node, PreOrderIter
 import networkx as nx
 
+PROFILE="""()=>{
+ if(!window.PerformanceObserver)return
+ try{
+  const entries=[]
+  new PerformanceObserver(list=>{
+   for(const t of list.getEntries())if(entries.length<100)entries.push({start:Math.round(t.startTime),ms:Math.round(t.duration)})
+  }).observe({type:'longtask',buffered:true})
+  window.__autoTestTasks=entries
+ }catch{}
+}"""
 TREE=r"""selectors=>{
+ const version=document.querySelector('[ng-version]')?.getAttribute('ng-version')
+ const debug=typeof window.ng?.getComponent==='function'
  const rows=[], nodes=new Map(),aliases=new Map()
  for(const s of selectors.slice(0,1200)){
     try{const found=document.querySelectorAll(s);if(found.length===1){
@@ -24,13 +36,33 @@ TREE=r"""selectors=>{
     const action=search?'search':e.matches('a[href]')&&/^https?:/.test(e.protocol)&&!e.getAttribute('href').startsWith('#')&&!e.hasAttribute('download')?'link':
       e.matches('button,[role=button],[role=tab],a[href^="#"]')&&!e.disabled&&!(e.form&&e.type==='submit')&&!/delete|remove|logout|sign out|purchase|submit|pay|subscribe|order|save/i.test(e.innerText+' '+e.getAttribute('aria-label')+' '+e.id)?'click':'visible'
     const row={action,css,parent:parent?.css||null,tag:e.localName,classes:[...e.classList].slice(0,12),aliases:aliases.get(e)||[],role:e.getAttribute('role')||''}
+    if(debug||e.hasAttribute('ng-version')){
+       const a={version,debug}
+       if(debug)try{
+         const c=window.ng.getComponent(e)
+         if(c){
+           a.component=c.constructor?.name||e.localName
+           a.fields=Object.keys(c).filter(k=>!/^_|password|token|secret|cookie/i.test(k)).slice(0,40)
+         }
+         a.directives=(window.ng.getDirectives?.(e)||[]).map(d=>d.constructor?.name).slice(0,25)
+         a.events=(window.ng.getListeners?.(e)||[]).map(x=>x.name).slice(0,30)
+         if(c&&window.ng.getInjector)a.injector=window.ng.getInjector(e)?.constructor?.name
+       }catch{}
+       if(a.component||a.directives?.length||a.events?.length||e.hasAttribute('ng-version'))row.angular=a
+    }
     nodes.set(e,row);rows.push(row)
  }
  for(const e of aliases.keys())add(e)
+ if(debug||version)for(const e of document.querySelectorAll('body *')){
+    if(rows.length>=1800)break
+    if(e.hasAttribute('ng-version')||e.localName.includes('-')||e.matches('router-outlet,ng-component'))add(e)
+    else if(debug)try{if(ng.getComponent(e)||ng.getDirectives?.(e)?.length)add(e)}catch{}
+ }
  for(const e of document.querySelectorAll('main,nav,section,article,table,form,fieldset,output,button,input,select,textarea,[role],[aria-live],[id]')){
    if(rows.length>=1800)break
    if(!e.matches('script,style,meta,link'))add(e)
  }
+ if(rows.length)rows[0].profile={version,debug,tasks:window.__autoTestTasks||[],paints:performance.getEntriesByType('paint').map(p=>[p.name,Math.round(p.startTime)])}
  return rows
 }"""
 
@@ -53,7 +85,7 @@ def build(rows,groups,cases):
         parent=registry.get(row.get('parent'),root)
         registry[css]=Node(css,parent=parent)
         alias.update({name:css for name in row.get('aliases',[])})
-        graph.add_node(css,action=row.get('action','visible'),tag=row['tag'],classes=row['classes'],role=row['role'])
+        graph.add_node(css,angular=row.get('angular'),action=row.get('action','visible'),tag=row['tag'],classes=row['classes'],role=row['role'])
         if parent is not root:
             graph.add_edge(parent.name,css,kind='contains')
     def node(css):
@@ -107,7 +139,7 @@ def build(rows,groups,cases):
     nodes=[dict(css=n.name,depth=n.depth-1,**graph.nodes[n.name]) for n in PreOrderIter(root) if n is not root]
     edges=[dict(source=a,target=b,**data) for a,b,data in graph.edges(data=True)]
     functional=nx.DiGraph((x['source'],x['target']) for x in edges if x['kind'] in ('declared','observed'))
-    return dict(nodes=nodes,edges=edges,plan=plan,
+    return dict(nodes=nodes,edges=edges,plan=plan,profile=rows[0].get('profile',{}) if rows else {},
         components=[sorted(c) for c in nx.weakly_connected_components(functional)],
         summary=dict(nodes=len(nodes),controls=len(controls),attempted=len(set(controls)&executed),
         declared=sum(x['kind']=='declared' for x in edges),observed=sum(x['kind']=='observed' for x in edges)),

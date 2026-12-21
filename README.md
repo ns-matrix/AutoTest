@@ -59,3 +59,33 @@ Select one or more CSS containers, authorize safe interactions, and start select
 ## API Scout
 
 See [API_SCOUT.md](API_SCOUT.md) for Studio integration, CLI, health reports, Postman export and offline installation.
+
+## Browser inspection and REST testing
+
+Open [REST client](http://127.0.0.1:3030/client) from local Studio. No extension installation or new production dependency is required.
+
+1. Expand Captured traffic and choose an existing report, or enter an authorized page URL and a 1–30 second observation period. Capture page starts a new Playwright session. It cannot see your personal Chrome tabs. Page scripts can issue requests during loading.
+2. Filter by case, URL or status. Select a request to fill the editor. Review the destination, enter missing query values, JSON headers and request body, and click Send. The client supports GET, HEAD, OPTIONS, POST, PUT, PATCH and DELETE. Writes require confirmation. Redirects are displayed without following them. The client respects the existing offline host policy.
+3. The response shows HTTP status, time to headers, elapsed time, selected headers and a text preview capped at 512 KiB. Basic auth uses HTTPS or loopback. The browser's cookies are never forwarded. Use the Analytics & Postman link to export a collection and environment.
+4. Favorites and the most recent 100 history entries use local browser storage. Templates keep method, origin, path, query names and header names. Paths can contain sensitive data. Review them before sharing. Request bodies, query values and header values are excluded. The last ten response previews remain in memory in this tab until cleared or reloaded. JSON favorites import and export work offline. Studio reports have their own retention and can include sensitive page data.
+5. Choose Auto-detect elements → Angular & performance. Select a component or directive to inspect its DOM selector and relationships. When Angular exposes development APIs the explorer shows component names, field names, directives, events and injector type. It never edits application state. Production apps may only expose the version or ordinary DOM. The performance view shows browser paints and up to 100 observed long tasks at inspection time. It does not measure Angular change detection cycles.
+
+### Feature references and boundaries
+
+- [Angular DevTools](https://angular.dev/tools/devtools) informed the component view. Framework state editing, full injector graph, router tree and change detection profiling remain native DevTools features.
+- [Postman Interceptor](https://learning.postman.com/docs/use/capturing-request-data/interceptor/) informed capture sessions and filtering. AutoTest exchanges files with Postman. No native bridge, cookie sync or restricted browser header replay.
+- [API Tester](https://chromewebstore.google.com/detail/gjpgfhjgdajmdhialdclpkjmfkhbdchl) informed the request editor, history, favorites, response highlighting and dark mode. Local templates replace cloud sync. The client uses a fixed method list.
+
+Keep Studio bound to loopback. Only send requests to systems you are authorized to test. Never expose the local REST client through a public tunnel.
+
+## QA dashboard and acceptance
+
+[Product plan and scoring rubric](PRODUCT_PLAN.md) · [Verification record](VERIFICATION.md)
+
+Start Studio and open [Overview](http://127.0.0.1:3030/dashboard). The existing workspace stays at [/](http://127.0.0.1:3030/). Choose a saved run to review outcomes, case details, HTTP traffic and available artifacts. A completed job can contain failures. Pass rate uses passed plus failed cases as the denominator. Review skipped and inconclusive items separately. Older runs may lack newer exports. Run a fresh test to collect them.
+
+To verify from the repository root, install the locked Python dependencies in an isolated environment, install Playwright Chromium or set AUTOTEST_BROWSER to a Chromium executable, and stage Newman on PATH. Run python verify_release.py (Windows with .venv can run VERIFY_WINDOWS.cmd). The verification command uses local fixtures, expects three deliberate negative controls and exits unsuccessfully if any pytest check skips or if the expected Newman outcomes change. It does not submit requests to live NSE endpoints. Use the offline instructions in API_SCOUT.md to prepare a matching Windows bundle before crossing an air gap.
+
+## Developer report
+
+Open [Developer report](http://127.0.0.1:3030/dashboard) and select a run. The report now brings the API timeline, case drill-down, data comparison, execution evidence, graph, logs and Postman exports into one workspace. [Request capture, variable handling and retest instructions](API_SCOUT.md#one-report-per-run). Run a new test to collect templates. Use test_templates.py with Chromium and Newman on PATH to verify the local POST round-trip.

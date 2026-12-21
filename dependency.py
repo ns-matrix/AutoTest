@@ -28,7 +28,7 @@ def candidates(items,term='test'):
     out=[];seen=set()
     for x in sorted(items,key=lambda x:0 if x.get('search') else 1 if x.get('button') else 2):
         label=x['label'].strip();sel=x['selector']
-        if sel in seen:continue
+        if sel in seen or DENY.search(label):continue
         action='visible';value=''
         if x.get('search') or x.get('type')=='search':
             action='fill';value=term.strip() or 'test'
@@ -40,7 +40,10 @@ def candidates(items,term='test'):
                 action='link'
         if action=='visible' and x['tag'] not in ('button','a','input','select','textarea') and not x.get('button'):continue
         seen.add(sel)
-        out.append(dict(action=action,selector=sel,value=value,title=action.title()+' · '+label,observe=action in ('fill','click')))
+        step=dict(action=action,selector=sel,value=value,title=action.title()+' · '+label,observe=action in ('fill','click'))
+        if action=='click' and SAFE.fullmatch(label) and x.get('root'):
+            step.update(title='Test '+label,evidence_selector=x['root'])
+        out.append(step)
     return out[:40]
 
 SNAPSHOT=r'''() => {let out={};let nodes=[...document.querySelectorAll('output,[class],main,section,article,form,table,canvas,svg,[role=tabpanel],[role=listbox],[role=region],[role=status],[aria-live],[id],button,[role=tab],input')];for(let e of nodes.slice(0,600)){let r=e.getBoundingClientRect();if(!r.width||!r.height||getComputedStyle(e).visibility==='hidden')continue;let a=[];for(let p=e;p&&p.nodeType===1;p=p.parentElement){if(p.id&&document.querySelectorAll('#'+CSS.escape(p.id)).length===1){a.unshift('#'+CSS.escape(p.id));break}let n=1,q=p;while(q=q.previousElementSibling)if(q.tagName===p.tagName)n++;a.unshift(p.localName+':nth-of-type('+n+')')}let s=a.join(' > ');out[s]={text:(e.innerText||e.getAttribute('aria-label')||'').trim().slice(0,500),disabled:e.matches(':disabled')||e.getAttribute('aria-disabled')==='true',checked:e.checked,selected:e.getAttribute('aria-selected'),expanded:e.getAttribute('aria-expanded'),value:e.matches('input')&&e.type!=='password'?e.value.slice(0,100):'',scroll:Math.round(e.scrollLeft),x:Math.round(r.x),y:Math.round(r.y),transform:getComputedStyle(e).transform,graphic:e.matches('svg')?e.innerHTML.slice(0,1500):''}}return out}'''
