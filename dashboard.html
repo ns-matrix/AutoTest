@@ -1,0 +1,121 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>AutoTest • Run overview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#17344a;font:15px/1.5 system-ui;overflow-wrap:anywhere}
+header{background:#102c41;color:#fff}nav,main{max-width:1250px;margin:auto;padding:22px 4%}nav,.row,.tabs,.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+nav strong{font-size:20px;letter-spacing:-.7px;margin-right:auto}nav strong span{color:#62ded0}nav a{color:#e3f0f5;padding:6px;font-size:14px}
+a{color:#05665d;text-decoration:none;font-weight:600}a:hover{text-decoration:underline}
+button,input,select,.links a{max-width:100%;min-width:0;padding:9px 13px;border-radius:8px;border:1px solid #ccd9df;background:white;font:inherit;color:inherit}
+button,.links a{cursor:pointer;font-weight:600;color:#136459}button:hover,.active,.new{background:#076e64;color:white;border-color:#076e64}
+:focus-visible{outline:3px solid #e99710;outline-offset:2px}h1,h2,p{margin:0 0 10px}h1{letter-spacing:-1.2px;font-size:clamp(24px,4vw,34px)}h2{font-size:18px}
+main>.row{margin:8px 0 20px}small,.muted{color:#50697c;font-size:13px}#run{flex:1;width:100%}
+.tabs{margin:20px 0}article,.card,.notice{background:white;border-radius:13px;border:1px solid #dbe4ea;padding:20px;min-width:0}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.card strong{display:block;font-size:27px;letter-spacing:-.8px;margin:4px 0}.split{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
+.notice{background:#e0f5ef;color:#115f56;margin:16px 0;border-left:5px solid #128573}.attention{background:#fff1de;color:#84420e;border-left-color:#db7b22}
+.track{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#e8edf1;margin:16px 0}
+.metric{display:flex;justify-content:space-between;border-bottom:1px solid #edf0f4;padding:9px 0;gap:10px}.metric:last-child{border:0}
+.issue{color:#ad3138}.good{color:#076e64}.links{margin:14px 0}.links a{font-size:14px}
+.case{border-left:5px solid #b28332;margin:10px 0}.case.FAILED{border-color:#b73842}.case.PASSED{border-color:#108675}
+.case p{white-space:pre-wrap}.case h2{margin-top:5px}#search{flex:1}.tag{font-size:12px;letter-spacing:1.2px;font-weight:750;text-transform:uppercase}
+@media(max-width:780px){.cards{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}nav strong{width:100%}article,.card{padding:13px}#run,#search{flex-basis:100%}.tabs{gap:6px}.tabs button{font-size:14px}}
+@media(max-width:420px){.cards{grid-template-columns:1fr}.row>*{max-width:100%}nav{gap:4px}}
+</style>
+<header><nav><strong>AutoTest <span>Studio</span></strong><a href="/">Test workspace</a><a href="/client">REST client</a><a href="/logs">Live logs</a><a href="/?tab=history">Reports & replay</a><a href="/?tab=model">LLM playground</a></nav></header>
+<main><div class=row><h1 style="margin:0 auto 0 0">Run overview</h1><a href="/" class=new style="padding:9px 16px;border-radius:9px">+ New test</a></div>
+<div class=row><label for=run>Saved run</label><select id=run></select><button id=refresh>Refresh</button></div>
+<div id=message role=status></div>
+<div id=content hidden><div id=target></div><div id=alert class=notice></div>
+<div class=tabs><button data-page=overview>Overview</button><button data-page=cases>Cases</button><button data-page=apis>API analytics</button><button data-page=files>Evidence</button></div>
+<section id=overview></section>
+<section id=cases hidden><div class=row><input id=search placeholder="Search title, selector or reason" aria-label="Search cases"><select id=state aria-label="Case outcome"><option value="">All outcomes</option><option>FAILED</option><option>INCONCLUSIVE</option><option>SKIPPED</option><option>OBSERVED</option><option>PASSED</option></select></div><div id=results></div></section>
+<section id=apis hidden></section><section id=files hidden></section></div></main>
+<script>
+const $=id=>document.getElementById(id),tabs=[...document.querySelectorAll('[data-page]')]
+let data,root,version=0,page='overview'
+function add(parent,tag,text='',cls=''){const node=document.createElement(tag);node.textContent=text;node.className=cls;parent.append(node);return node}
+function link(p,label,url){const a=add(p,'a',label);a.href=url;return a}
+function countLabel(n,noun){return (n??'—')+' '+noun+(n===1?'':'s')}
+function card(p,title,value,desc){const box=add(p,'div','','card');add(box,'span',title,'muted');add(box,'strong',value??'—');add(box,'small',desc)}
+function metric(p,title,value){const line=add(p,'div','','metric');add(line,'span',title);add(line,'strong',value??'—')}
+function assets(p,keys){const row=add(p,'div','','links');for(const k of keys)if(data.files[k])link(row,k,root+data.files[k]);return row}
+function view(name){
+ page=name
+ for(const t of tabs){const active=t.dataset.page===name;t.classList.toggle('active',active);t.setAttribute('aria-pressed',active);$(t.dataset.page).hidden=!active}
+ if(data)history.replaceState(null,'','?run='+data.id+'&view='+page)
+ if(name==='cases')cases()
+}
+tabs.forEach(t=>t.onclick=()=>view(t.dataset.page))
+function cases(){
+ const p=$('results');p.replaceChildren()
+ const q=$('search').value.toLowerCase(),state=$('state').value
+ const selected=data.cases.filter(c=>(!state||c.status===state)&&JSON.stringify(c).toLowerCase().includes(q))
+ selected.sort((a,b)=>Number(b.status==='FAILED')-Number(a.status==='FAILED'))
+ add(p,'p',selected.length+' of '+data.cases.length+' cases · failures first','muted')
+ for(const c of selected){
+ const row=add(p,'article','','case '+c.status)
+ add(row,'span',c.id+'  /  '+c.status+'  /  '+(c.duration_ms??'—')+' ms','tag '+(c.status==='FAILED'?'issue':''))
+ add(row,'h2',c.title||c.action);add(row,'code',c.selector||c.action)
+ add(row,'p','Expected · '+(c.expected||'No explicit assertion'))
+ add(row,'p','Observed · '+(c.reason||'No recorded result'))
+ const links=add(row,'div','','links')
+ if(data.files['Execution report'])link(links,'Open case',root+'index.html#'+encodeURIComponent(c.id))
+ if(data.files.Waterfall)link(links,countLabel(c.calls,'request'),root+'scout/report.html?case='+encodeURIComponent(c.id))
+ if(data.files['Replay plan'])link(links,'Review replay','/?run='+data.id+'&case='+encodeURIComponent(c.id))
+ c.evidence.forEach((img,i)=>link(links,'Proof '+(i+1),root+img))
+ }}
+$('search').oninput=cases;$('state').onchange=cases
+function paint(){
+ const s=data.stats,c=data.coverage,n=s.PASSED+s.FAILED
+ root='/reports/'+data.id+'/'
+ $('target').textContent=data.url+' · '+data.started+' · '+data.status+' · '+(data.duration??'—')+' ms'
+ $('alert').classList.toggle('attention',!!data.issues.length)
+ $('alert').textContent=data.issues.length?'Review required · '+data.issues.join(' · '):'No automated blockers detected · Review business coverage before sign-off'
+ for(const id of ['overview','apis','files'])$(id).replaceChildren()
+ const k=add($('overview'),'div','','cards')
+ card(k,'Test cases',s.total,'Includes setup and navigation')
+ card(k,'Pass rate',n?s.pass_pct+'%':'—',s.PASSED+' passed / '+n+' decided')
+ card(k,'Failed cases',s.FAILED,(s.total-n)+' without a pass/fail verdict')
+ card(k,'API errors',c.failures,countLabel(c.requests,'request')+' · '+countLabel(c.observed,'endpoint'))
+ const split=add($('overview'),'div','','split'),p=add(split,'article'),r=add(split,'article')
+ add(p,'h2','Case outcomes');const track=add(p,'div','','track')
+ for(const [key,color] of Object.entries({PASSED:'#0c8c79',FAILED:'#bc3c4a',INCONCLUSIVE:'#d69028',SKIPPED:'#93a5b9',OBSERVED:'#8368b8'})){
+ const bar=add(track,'span');bar.style.width=(100*s[key]/(s.total||1))+'%';bar.style.background=color;metric(p,key.toLowerCase(),s[key])}
+ const btn=add(p,'button','Review failures');btn.onclick=()=>{$('state').value='FAILED';$('search').value='';view('cases')}
+ add(r,'h2','Page timing');for(const [key,name] of Object.entries({first_byte:'First byte',dom_ready:'DOM ready',load:'Page load'}))metric(r,name,data.navigation[key]!=null?data.navigation[key]+' ms':'—')
+ add(r,'p','Measured from navigation start. Asynchronous content can arrive later.','muted')
+ assets(r,['Execution report','Analysis','Case CSV'])
+ const a=add($('apis'),'div','','cards')
+ card(a,'Endpoints',c.observed,'Unique observed operations');card(a,'Requests',c.requests,(c.timed??'—')+' timed')
+ card(a,'Errors',c.failures,'HTTP or network');card(a,'Health score',data.score,'Out of 100 · eligible endpoints')
+ const panel=add($('apis'),'article');add(panel,'h2','API outcomes')
+ for(const [name,value] of Object.entries(data.health))metric(panel,name,value)
+ add(panel,'p',c.documented?c.matched+' of '+c.documented+' documented operations observed':'Site-wide coverage unknown. A complete API contract is required.')
+ assets(panel,['Waterfall','Request log','Postman collection','Postman environment'])
+ const f=add($('files'),'article');add(f,'h2','Run artifacts');assets(f,Object.keys(data.files))
+ if(data.missing.length)add(f,'p','Unavailable · '+data.missing.join(', '),'issue')
+ link(f,'Run logs','/logs?run='+data.id)
+ $('content').hidden=false;view(page)
+}
+async function load(){
+ const id=$('run').value,seq=++version;$('content').hidden=true;$('message').textContent='Loading…'
+ try{const res=await fetch('/overview/'+id,{cache:'no-store'});if(!res.ok)throw Error()
+ const value=await res.json();if(seq!==version)return
+ data=value;$('message').textContent='';$('search').value=$('state').value='';paint()
+ }catch{if(seq===version)$('message').textContent='Run unavailable. Refresh or choose another saved run.'}
+}
+async function refresh(){
+ const args=new URLSearchParams(location.search),desired=$('run').value||args.get('run')
+ if(tabs.some(t=>t.dataset.page===args.get('view')))page=args.get('view')
+ try{const res=await fetch('/history',{cache:'no-store'});if(!res.ok)throw Error()
+ const list=(await res.json()).filter(x=>/^[a-f0-9]{12}$/.test(x.id)).sort((a,b)=>Date.parse(b.started)-Date.parse(a.started))
+ $('run').replaceChildren()
+ for(const x of list)$('run').add(new Option(x.started+' · '+x.url+' · '+x.id,x.id))
+ if(!list.length){$('content').hidden=true;$('message').textContent='No saved runs. Choose New test to start.';return}
+ if(desired&&!list.some(x=>x.id===desired)){$('run').value='';$('content').hidden=true;$('message').textContent='Requested run missing. Choose a saved run.';return}
+ if(desired)$('run').value=desired
+ await load()
+ }catch{$('message').textContent='History unavailable. Refresh to retry.'}
+}
+$('run').onchange=load;$('refresh').onclick=refresh;refresh()
+</script></html>

@@ -20,12 +20,12 @@ def overview(run):
                     f'<td>{e(c.get("duration_ms","—"))}</td></tr>')
     logs = '\n'.join(f'{x["time"]} {x.get("case","")} {x["role"]} {x["content"]}' for x in run.get('logs',[]))
     return f"""<div style="display:flex;gap:18px;flex-wrap:wrap;background:#eef4fb;padding:16px">{cards}</div>
-    <p>Pass rate among decided cases · {str(rate)+'%' if rate is not None else 'N/A'} · Wall time {e(run.get('duration_ms','…'))} ms</p>
+    <p>Pass rate among decided cases ({stats['PASSED']} passed / {stats['PASSED']+stats['FAILED']} decided, {stats['total']-stats['PASSED']-stats['FAILED']} undecided) · {str(rate)+'%' if rate is not None else 'N/A'} · Wall time {e(run.get('duration_ms','…'))} ms</p>
     <p>{e(run.get('started',''))} → {e(run.get('finished','In progress'))}</p>
     <h2>Case results · failures first</h2><p>★ Replay target. Totals include setup. Step time excludes model review.</p>
     <table><tr><th>Case</th><th>Action</th><th>Verdict</th><th>Reason</th><th>ms</th></tr>{''.join(rows)}</table>
     <details><summary>System, Playwright and model timeline</summary><pre>{e(logs)}</pre></details>
-    <p class="download"><a href="events.json">Events</a> · <a href="plan.json">Replay plan</a> · <a href="result.json">Results</a> · <a href="/">Open Studio for replay</a></p>"""
+    <p class="download"><a href="cases.csv">Case CSV</a> · <a href="events.json">Events</a> · <a href="plan.json">Replay plan</a> · <a href="result.json">Results</a> · <a href="/">Open Studio for replay</a></p>"""
 
 def destination(c):
     x=c.get('destination')

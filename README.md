@@ -77,3 +77,11 @@ Open [REST client](http://127.0.0.1:3030/client) from local Studio. No extension
 - [API Tester](https://chromewebstore.google.com/detail/gjpgfhjgdajmdhialdclpkjmfkhbdchl) informed the request editor, history, favorites, response highlighting and dark mode. Local templates replace cloud sync. The client uses a fixed method list.
 
 Keep Studio bound to loopback. Only send requests to systems you are authorized to test. Never expose the local REST client through a public tunnel.
+
+## QA dashboard and acceptance
+
+[Product plan and scoring rubric](PRODUCT_PLAN.md) · [Verification record](VERIFICATION.md)
+
+Start Studio and open [Overview](http://127.0.0.1:3030/dashboard). The existing workspace stays at [/](http://127.0.0.1:3030/). Choose a saved run to review outcomes, case details, HTTP traffic and available artifacts. A completed job can contain failures. Pass rate uses passed plus failed cases as the denominator. Review skipped and inconclusive items separately. Older runs may lack newer exports. Run a fresh test to collect them.
+
+To verify from the repository root, install the locked Python dependencies in an isolated environment, install Playwright Chromium or set AUTOTEST_BROWSER to a Chromium executable, and stage Newman on PATH. Run python verify_release.py (Windows with .venv can run VERIFY_WINDOWS.cmd). The verification command uses local fixtures, expects three deliberate negative controls and exits unsuccessfully if any pytest check skips or if the expected Newman outcomes change. It does not submit requests to live NSE endpoints. Use the offline instructions in API_SCOUT.md to prepare a matching Windows bundle before crossing an air gap.
