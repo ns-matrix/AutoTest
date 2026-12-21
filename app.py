@@ -39,6 +39,7 @@ class Step(BaseModel):
     tolerance_s:int=Field(default=60,ge=0,le=86400)
     offset_min:int|None=Field(default=None,ge=-840,le=840)
     condition:Literal['visible','changed','enabled','disabled']='visible'
+    check_input:bool=False
     observe:bool=False
     action:str
     selector:str=''
@@ -136,7 +137,7 @@ async def execute_run(rid,cfg):
                 endpoint=driver.capabilities['goog:chromeOptions']['debuggerAddress']
                 browser=await pw.chromium.connect_over_cdp('http://'+endpoint)
             else:
-                browser=await pw.chromium.launch(executable_path=path,headless=not (cfg.manual or cfg.headed)) if path else await pw.chromium.launch(channel='chrome',headless=not (cfg.manual or cfg.headed))
+                browser=await pw.chromium.launch(executable_path=path,headless=not (cfg.manual or cfg.headed)) if path else await pw.chromium.launch(headless=not (cfg.manual or cfg.headed))
             try:
                 if driver:
                     page=browser.contexts[0].pages[0]
@@ -187,6 +188,12 @@ async def execute_run(rid,cfg):
                     if s.action=='visible' and not s.title:
                         c['title']='Verify visibility of selected element'
                         c['expected']='Element is visible'
+                    if s.selector:
+                        try:
+                            c['element']=await page.locator(s.selector).first.evaluate(
+                                "e=>({tag:e.localName,classes:Array.from(e.classList),role:e.getAttribute('role'),type:e.getAttribute('type')})",timeout=1500)
+                        except Exception:
+                            log('Evidence','Element metadata unavailable for '+c['id'])
                     watching=False
                     linked_before=None
                     if s.selector in connections:
@@ -244,6 +251,9 @@ async def execute_run(rid,cfg):
                                         watching=True
                                     except Exception as exc: log('Function','Observer unavailable · '+type(exc).__name__)
                                     prior=await state(page,s.expected_selector) if s.expected_selector and s.condition=='changed' else None
+                                    if s.action=='fill' and s.check_input:
+                                        if not await loc.evaluate("""e=>e.matches('textarea,input[type=text],input:not([type])')&&!e.disabled&&!e.readOnly&&!e.value""",timeout=2500):
+                                            raise AssertionError('Requires a blank editable text field')
                                     if s.direction:
                                         root=page.locator(s.evidence_selector)
                                         await loc.scroll_into_view_if_needed(timeout=3000)
@@ -263,6 +273,11 @@ async def execute_run(rid,cfg):
                                     c['reason']='Action completed; outcome not asserted'
                                     if s.direction:
                                         await movement(root,prior_position,c)
+                                    if s.action=='fill' and s.check_input:
+                                        if not s.value or await loc.input_value()!=s.value:
+                                            raise AssertionError('Text field did not retain the test value')
+                                        c['steps'].append('Read back the entered text without submitting')
+                                        c.update(status='PASSED',expected='Input retains test text',reason='Entered text matched on readback')
                                     if s.nse_check=='query':
                                         if not s.value.strip() or await loc.input_value()!=s.value:
                                             raise AssertionError('Search field did not retain the test query')
@@ -497,6 +512,16 @@ async def execute_run(rid,cfg):
         temp.replace(d/'result.json')
         live.update(run)
 
+@app.get('/studio-ui.js')
+def studio_ui():
+    from fastapi.responses import FileResponse
+    return FileResponse(ROOT/'studio_ui.js',media_type='text/javascript')
+
+@app.get('/favicon.ico')
+def favicon():
+    from fastapi.responses import Response
+    return Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#106b63"/><path d="M7 16l6 6L25 9" stroke="white" stroke-width="4" fill="none"/></svg>',media_type='image/svg+xml')
+
 @app.get('/dashboard',response_class=HTMLResponse)
 def dashboard_page():
     return (ROOT/'dashboard.html').read_text(encoding='utf8')
@@ -571,7 +596,7 @@ async def pick(cfg:Inspect):
     if urlsplit(cfg.url).scheme not in ('http','https'):raise HTTPException(400,'HTTP(S) required')
     async with async_playwright() as pw:
         path=cfg.browser_path or shutil.which('chromium') or shutil.which('google-chrome')
-        browser=await pw.chromium.launch(executable_path=path,headless=False) if path else await pw.chromium.launch(channel='chrome',headless=False)
+        browser=await pw.chromium.launch(executable_path=path,headless=False) if path else await pw.chromium.launch(headless=False)
         try:
             page=await browser.new_page(service_workers='block'); await guard(page); future=asyncio.get_running_loop().create_future()
             def picked(source,event):

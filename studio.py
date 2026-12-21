@@ -19,7 +19,7 @@ async def inspect(cfg):
     if urlsplit(cfg.url).scheme not in ('http','https') or not urlsplit(cfg.url).hostname: raise HTTPException(400,'HTTP(S) URL required')
     async with async_playwright() as pw:
         path=cfg.browser_path or next((str(p) for p in [Path(os.environ.get('PROGRAMFILES','C:/Program Files'))/'Google/Chrome/Application/chrome.exe',Path(os.environ.get('PROGRAMFILES(X86)','C:/Program Files (x86)'))/'Microsoft/Edge/Application/msedge.exe'] if p.exists()),None) or shutil.which('chromium') or shutil.which('google-chrome')
-        browser=await pw.chromium.launch(executable_path=path,headless=True) if path else await pw.chromium.launch(channel='chrome',headless=True)
+        browser=await pw.chromium.launch(executable_path=path,headless=True) if path else await pw.chromium.launch(headless=True)
         try:
             page=await browser.new_page(service_workers="block"); await guard(page); await page.add_init_script('('+flow_graph.PROFILE+')()'); await page.goto(cfg.url,wait_until='domcontentloaded',timeout=30000)
             if cfg.nse:

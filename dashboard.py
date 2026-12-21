@@ -27,9 +27,9 @@ def overview(directory):
     if (directory/'scout/postman.zip').is_file():files['Postman bundle']='scout/postman.zip'
     cases=[]
     for c in run['cases']:
-        row={k:c.get(k) for k in ('id','status','action','title','selector','expected','reason','duration_ms')}
+        row={k:c.get(k) for k in ('id','status','action','title','selector','expected','reason','duration_ms','element','steps')}
         row['evidence']=[]
-        names=[c.get(k) for k in ('failure_image','scene','target_image','before','after','report_image')]
+        names=[c.get(k) for k in ('failure_image','scene','target_image','before','after','before_context','after_context','report_image')]
         names.append((c.get('destination') or {}).get('image'))
         names.extend(x.get('focus') or x.get('image') for x in c.get('linked_outputs',[]))
         for name in dict.fromkeys(filter(None,names)):

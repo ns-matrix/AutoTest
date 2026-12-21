@@ -89,3 +89,22 @@ To verify from the repository root, install the locked Python dependencies in an
 ## Developer report
 
 Open [Developer report](http://127.0.0.1:3030/dashboard) and select a run. The report now brings the API timeline, case drill-down, data comparison, execution evidence, graph, logs and Postman exports into one workspace. [Request capture, variable handling and retest instructions](API_SCOUT.md#one-report-per-run). Run a new test to collect templates. Use test_templates.py with Chromium and Newman on PATH to verify the local POST round-trip.
+
+## Guided testing on Windows
+
+From a checkout with Python 3.12 and the virtual environment active, run these commands in CMD.
+
+```cmd
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+python -m uvicorn app:app --host 127.0.0.1 --port 3030
+```
+
+1. Open [Settings](http://127.0.0.1:3030/?tab=settings). Save a trusted OpenAI-compatible base URL and model. Check LLM sends one chat request with a 15-second timeout. The indicator shows the last probe in this tab for five minutes. A failed probe may indicate a wrong model or authentication error even when the host is up. Each browser origin has its own settings. The API key uses session storage, accessible to scripts on the same origin. Keep the app local and use a limited test credential. To disable model calls, clear the endpoint and save.
+2. Open [Start testing](http://127.0.0.1:3030/?tab=start). Supply a URL, then enter a goal such as "Check the search field and the language switcher" or leave the goal blank for all detected cases. The goal filters discovered cases using model-selected IDs. The model cannot insert custom actions. A new goal replaces the previous selection. The browser renders the target during discovery. Use an authorized test environment.
+3. Review selectors and actions. Search sends Enter. Optional plain text checks fill blank editable fields and compare their value immediately. Typing can trigger autosave. Use synthetic data. No automatic form submission is added to plain text checks. An observed change alone does not establish business correctness.
+4. Review [Reports](http://127.0.0.1:3030/dashboard) → Cases. Each new run records available element metadata, steps and image pairs. Link outcomes use destination images. Missing images remain identified. Screenshots and logs can contain page data. Limit report access and retain only what you need.
+
+Discovery samples up to 300 visible candidates from the main document per scan. Hidden menus, deep navigation, frames, shadow roots and lazy content may require separate tests. The scan does not establish complete site coverage. The status bar is part of the live application and is omitted inside embedded panels and portable reports.
+
+The package now reads requirements.txt for dependencies. Keep the source checkout for the dashboard HTML and app.py. For local QA with Chromium set AUTOTEST_BROWSER to its executable and run python -m pytest -q test_studio_ui.py with pytest installed. The test uses a local simulated chat service.

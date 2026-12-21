@@ -5,7 +5,9 @@ build-backend = "setuptools.build_meta"
 name="autotest-apiscout"
 version="1.0.0"
 requires-python=">=3.12"
-dependencies=["playwright>=1.48,<2","httpx>=0.27,<1","typer>=0.15,<1","Jinja2>=3.1,<4","jsonschema>=4.23,<5","PyYAML>=6,<7"]
+dynamic=["dependencies"]
+[tool.setuptools.dynamic]
+dependencies={file=["requirements.txt"]}
 [project.scripts]
 apiscout="apiscout.cli:app"
 [tool.setuptools]

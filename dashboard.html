@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<!doctype html><script defer src="/studio-ui.js"></script><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>AutoTest • Developer report</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#17344a;font:15px/1.5 system-ui;overflow-wrap:anywhere}
@@ -137,7 +137,18 @@ function cases(){
  if(data.files['Execution report'])openSection(links,'Open case','execution','#'+encodeURIComponent(c.id))
  if(data.files.Waterfall)openSection(links,countLabel(c.calls,'request'),'apis','?case='+encodeURIComponent(c.id))
  if(data.files['Replay plan'])link(links,'Review replay','/?run='+data.id+'&case='+encodeURIComponent(c.id))
- c.evidence.forEach((img,i)=>link(links,'Proof '+(i+1),root+img))
+ if(c.element)add(row,'code',[c.element.tag,c.element.type,c.element.role,...c.element.classes.map(x=>'.'+x)].filter(Boolean).join(' '))
+ const steps=add(row,'ol')
+ for(const step of c.steps||[])add(steps,'li',step)
+ const pair=add(row,'div')
+ pair.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px'
+ for(const [label,pattern] of [['Before',/-before[.]/],['After',/-after[.]/]]){
+   const file=c.evidence.find(x=>pattern.test(x))||(label==='After'&&c.action==='link'&&c.evidence.find(x=>x.includes('destination')))
+   if(!file){if(c.action!=='navigate')add(pair,'p',label+' · No capture');continue}
+   const box=add(pair,'div');link(box,label,root+file)
+   const pic=add(box,'img');pic.loading='lazy';pic.alt=label+' '+c.id;pic.src=root+file;pic.style.cssText='display:block;width:100%;max-height:220px;object-fit:contain'
+ }
+ c.evidence.forEach(img=>link(links,img,root+img))
  }}
 $('search').oninput=cases;$('state').onchange=cases
 function paint(){
