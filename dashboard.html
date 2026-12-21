@@ -1,5 +1,5 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>AutoTest • Run overview</title>
+<title>AutoTest • Developer report</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#17344a;font:15px/1.5 system-ui;overflow-wrap:anywhere}
 header{background:#102c41;color:#fff}nav,main{max-width:1250px;margin:auto;padding:22px 4%}nav,.row,.tabs,.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -20,16 +20,26 @@ main>.row{margin:8px 0 20px}small,.muted{color:#50697c;font-size:13px}#run{flex:
 .case p{white-space:pre-wrap}.case h2{margin-top:5px}#search{flex:1}.tag{font-size:12px;letter-spacing:1.2px;font-weight:750;text-transform:uppercase}
 @media(max-width:780px){.cards{grid-template-columns:1fr 1fr}.split{grid-template-columns:1fr}nav strong{width:100%}article,.card{padding:13px}#run,#search{flex-basis:100%}.tabs{gap:6px}.tabs button{font-size:14px}}
 @media(max-width:420px){.cards{grid-template-columns:1fr}.row>*{max-width:100%}nav{gap:4px}}
+
+main{max-width:1500px;padding-inline:3%}.tabs{position:sticky;top:0;background:#f2f5f8;padding:10px 0;z-index:3;border-bottom:1px solid #cdd9df}
+iframe{display:block;width:100%;height:78vh;border:1px solid #d1dfe5;border-radius:14px;background:white}
+#examples pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#102c41;color:#d3f6ee;padding:14px;border-radius:9px;max-height:360px;overflow:auto}
+#examples article{margin-bottom:10px}#examples summary{cursor:pointer;font-weight:650}
+@media(max-width:720px){.tabs{position:static}.tabs button{padding:8px}}
 </style>
 <header><nav><strong>AutoTest <span>Studio</span></strong><a href="/">Test workspace</a><a href="/client">REST client</a><a href="/logs">Live logs</a><a href="/?tab=history">Reports & replay</a><a href="/?tab=model">LLM playground</a></nav></header>
-<main><div class=row><h1 style="margin:0 auto 0 0">Run overview</h1><a href="/" class=new style="padding:9px 16px;border-radius:9px">+ New test</a></div>
+<main><div class=row><h1 style="margin:0 auto 0 0">Developer report</h1><a href="/" class=new style="padding:9px 16px;border-radius:9px">+ New test</a></div>
 <div class=row><label for=run>Saved run</label><select id=run></select><button id=refresh>Refresh</button></div>
 <div id=message role=status></div>
 <div id=content hidden><div id=target></div><div id=alert class=notice></div>
-<div class=tabs><button data-page=overview>Overview</button><button data-page=cases>Cases</button><button data-page=apis>API analytics</button><button data-page=files>Evidence</button></div>
+<div class=tabs><button data-page=overview>Overview</button><button data-page=cases>Cases</button><button data-page=apis>API analytics</button><button data-page=postman>Postman &amp; retest</button><button data-page=analysis>Data comparison</button><button data-page=execution>Steps &amp; proof</button><button data-page=graph>DOM graph</button><button data-page=logs>Logs</button><button data-page=files>Evidence</button></div>
 <section id=overview></section>
 <section id=cases hidden><div class=row><input id=search placeholder="Search title, selector or reason" aria-label="Search cases"><select id=state aria-label="Case outcome"><option value="">All outcomes</option><option>FAILED</option><option>INCONCLUSIVE</option><option>SKIPPED</option><option>OBSERVED</option><option>PASSED</option></select></div><div id=results></div></section>
-<section id=apis hidden></section><section id=files hidden></section></div></main>
+<section id=apis hidden></section><section id=postman hidden><article><h2>Request review</h2>
+<p>Download the bundle, extract it and import both files in Postman. Select the environment. Supply the listed variables locally and check the URL, headers and body before sending. Writes may modify data.</p>
+<div id=downloads class=links></div><div class=row><input id=lookup placeholder="Find case, endpoint or method" aria-label="Find request"><select id=kind aria-label="Review filter"><option value="">All requests</option><option value="missing">Needs input</option><option value="write">Write methods</option></select></div><p id=readiness role=status></p></article><div id=examples></div></section>
+<section id=analysis hidden></section><section id=execution hidden></section><section id=graph hidden></section><section id=logs hidden></section>
+<section id=files hidden></section></div></main>
 <script>
 const $=id=>document.getElementById(id),tabs=[...document.querySelectorAll('[data-page]')]
 let data,root,version=0,page='overview'
@@ -38,12 +48,77 @@ function link(p,label,url){const a=add(p,'a',label);a.href=url;return a}
 function countLabel(n,noun){return (n??'—')+' '+noun+(n===1?'':'s')}
 function card(p,title,value,desc){const box=add(p,'div','','card');add(box,'span',title,'muted');add(box,'strong',value??'—');add(box,'small',desc)}
 function metric(p,title,value){const line=add(p,'div','','metric');add(line,'span',title);add(line,'strong',value??'—')}
-function assets(p,keys){const row=add(p,'div','','links');for(const k of keys)if(data.files[k])link(row,k,root+data.files[k]);return row}
-function view(name){
+const routes={'Execution report':'execution','Analysis':'analysis','Node graph':'graph','Waterfall':'apis'}
+function openSection(p,title,name,suffix=''){
+ const b=add(p,'button',title);b.onclick=()=>view(name,suffix);return b
+}
+function assets(p,keys){
+ const row=add(p,'div','','links')
+ for(const k of keys)if(data.files[k]){
+   if(routes[k])openSection(row,k,routes[k])
+   else link(row,k,root+data.files[k]).download=''
+ }
+ return row
+}
+function embed(name,suffix){
+ const key=Object.keys(routes).find(k=>routes[k]===name)
+ if(!key&&name!=='logs')return
+ const panel=$(name)
+ const url=name==='logs'?'/logs?embed=1&run='+data.id:data.files[key]?root+data.files[key]+suffix:null
+ if(!url){if(name!=='apis')panel.textContent='Unavailable for this run.';return}
+ let frame=panel.querySelector('iframe')
+ if(!frame){frame=add(panel,'iframe');frame.title=key||'Run logs'}
+ if(frame.getAttribute('src')!==url)frame.src=url
+}
+let examples=[]
+async function requests(){
+ const id=data.id
+ $('downloads').replaceChildren();$('examples').replaceChildren();$('readiness').textContent='Loading…';examples=[]
+ for(const label of ['Postman bundle','Postman collection','Postman environment'])if(data.files[label])link($('downloads'),label,root+data.files[label]).download=''
+ try{
+   const r=await fetch(root+'scout/postman/collection.json')
+   if(!r.ok)throw Error()
+   const collection=await r.json()
+   if(id!==data.id)return
+   examples=collection.item.flatMap(h=>h.item.flatMap(g=>g.item.map(t=>({...t,host:h.name}))))
+   showRequests()
+ }catch{if(data.id===id)$('readiness').textContent='Collection unavailable. Capture a new run.'}
+}
+function showRequests(){
+ const p=$('examples');p.replaceChildren()
+ let count=0,missing=0
+ for(const entry of examples){
+   const r=entry.request,write=!['GET','HEAD','OPTIONS'].includes(r.method)
+   const needs=/[{}]{2}(?!baseUrl)/.test(r.url.replace(/[{][{]baseUrl[0-9]*[}][}]/g,''))||/Required variables|session locally/.test(r.description||'')||JSON.stringify([r.body,r.header.filter(h=>!h.disabled)]).includes('{'+ '{')
+   if($('kind').value==='missing'&&!needs||$('kind').value==='write'&&!write||!(entry.name+' '+entry.host).toLowerCase().includes($('lookup').value.toLowerCase()))continue
+   count++;if(needs)missing++
+   const card=add(p,'article'),details=add(card,'details')
+   add(details,'summary',entry.name+' · '+(needs?'Needs input':write?'Review write':'Review request'),needs?'issue':'good')
+   add(details,'p',entry.host+' · '+(r.description||'Review before use'))
+   add(details,'pre',JSON.stringify(r,null,2))
+   const buttons=add(details,'div','','links')
+   const api=entry.name.match(/API-[0-9]+/)
+   if(api){
+    const edit=add(buttons,'button','Edit & test')
+    edit.onclick=()=>{
+     let frame=details.querySelector('iframe')
+     if(!frame){frame=add(details,'iframe');frame.title='Request editor';frame.src='/client?run='+data.id+'&request='+api[0]}
+     frame.scrollIntoView({block:'center'})
+    }
+   }
+   const copy=add(buttons,'button','Copy tests')
+   copy.onclick=async()=>{const text=entry.event[0].script.exec.join('\n');try{await navigator.clipboard.writeText(text);copy.textContent='Copied'}catch{add(details,'pre',text)}}
+ }
+ $('readiness').textContent=count+' templates · '+missing+' need values or session context'
+}
+$('lookup').oninput=showRequests;$('kind').onchange=showRequests
+function view(name,suffix=""){
  page=name
  for(const t of tabs){const active=t.dataset.page===name;t.classList.toggle('active',active);t.setAttribute('aria-pressed',active);$(t.dataset.page).hidden=!active}
  if(data)history.replaceState(null,'','?run='+data.id+'&view='+page)
  if(name==='cases')cases()
+ if(name==='postman')requests()
+ embed(name,suffix)
 }
 tabs.forEach(t=>t.onclick=()=>view(t.dataset.page))
 function cases(){
@@ -59,8 +134,8 @@ function cases(){
  add(row,'p','Expected · '+(c.expected||'No explicit assertion'))
  add(row,'p','Observed · '+(c.reason||'No recorded result'))
  const links=add(row,'div','','links')
- if(data.files['Execution report'])link(links,'Open case',root+'index.html#'+encodeURIComponent(c.id))
- if(data.files.Waterfall)link(links,countLabel(c.calls,'request'),root+'scout/report.html?case='+encodeURIComponent(c.id))
+ if(data.files['Execution report'])openSection(links,'Open case','execution','#'+encodeURIComponent(c.id))
+ if(data.files.Waterfall)openSection(links,countLabel(c.calls,'request'),'apis','?case='+encodeURIComponent(c.id))
  if(data.files['Replay plan'])link(links,'Review replay','/?run='+data.id+'&case='+encodeURIComponent(c.id))
  c.evidence.forEach((img,i)=>link(links,'Proof '+(i+1),root+img))
  }}
@@ -71,7 +146,8 @@ function paint(){
  $('target').textContent=data.url+' · '+data.started+' · '+data.status+' · '+(data.duration??'—')+' ms'
  $('alert').classList.toggle('attention',!!data.issues.length)
  $('alert').textContent=data.issues.length?'Review required · '+data.issues.join(' · '):'No automated blockers detected · Review business coverage before sign-off'
- for(const id of ['overview','apis','files'])$(id).replaceChildren()
+ $('lookup').value=$('kind').value=''
+ for(const id of ['overview','apis','files','analysis','execution','logs','graph'])$(id).replaceChildren()
  const k=add($('overview'),'div','','cards')
  card(k,'Test cases',s.total,'Includes setup and navigation')
  card(k,'Pass rate',n?s.pass_pct+'%':'—',s.PASSED+' passed / '+n+' decided')
@@ -91,10 +167,24 @@ function paint(){
  const panel=add($('apis'),'article');add(panel,'h2','API outcomes')
  for(const [name,value] of Object.entries(data.health))metric(panel,name,value)
  add(panel,'p',c.documented?c.matched+' of '+c.documented+' documented operations observed':'Site-wide coverage unknown. A complete API contract is required.')
- assets(panel,['Waterfall','Request log','Postman collection','Postman environment'])
- const f=add($('files'),'article');add(f,'h2','Run artifacts');assets(f,Object.keys(data.files))
+ openSection(panel,'Review Postman requests','postman')
+ const issues=add(panel,'div')
+ if(data.files.Waterfall)fetch(root+'scout/report.json').then(r=>r.json()).then(summary=>{
+   const problems=summary.items.flatMap(e=>e.samples.filter(s=>s.error||s.status>=400||s.ms>summary.limit).map(s=>({s,e})))
+   if(!problems.length)return
+   add(issues,'h2','Requests to investigate')
+   for(const {s,e} of problems.sort((a,b)=>Number(!!b.s.error||b.s.status>=400)-Number(!!a.s.error||a.s.status>=400)).slice(0,25)){
+     const card=add(issues,'div','','case '+(s.error||s.status>=400?'FAILED':''))
+     card.style.padding='8px 14px'
+     add(card,'strong',[s.case,s.template?.id,e.method,e.path,s.status||s.error||'No response',s.ms==null?'':s.ms+' ms'].filter(Boolean).join(' · '))
+     add(card,'div',s.error?'Check transport and connection logs.':s.status===401||s.status===403?'Check the test identity and access policy.':s.status>=500?'Correlate the timestamp with server errors.':s.status>=400?'Check the request method, parameters and payload.':'Compare server response time with the configured latency threshold.','muted')
+     if(s.template){const b=add(card,'button','Inspect request');b.onclick=()=>{$('kind').value='';$('lookup').value=s.template.id;view('postman')}}
+   }
+   if(problems.length>25)add(issues,'p','First 25 shown. See the complete waterfall below.')
+ }).catch(()=>{issues.textContent='Request details unavailable.'})
+ const f=add($('files'),'article');add(f,'h2','Run artifacts');assets(f,Object.keys(data.files).filter(k=>!k.startsWith('Postman')))
  if(data.missing.length)add(f,'p','Unavailable · '+data.missing.join(', '),'issue')
- link(f,'Run logs','/logs?run='+data.id)
+ openSection(f,'Run logs','logs')
  $('content').hidden=false;view(page)
 }
 async function load(){

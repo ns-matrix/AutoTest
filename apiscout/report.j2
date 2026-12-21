@@ -41,7 +41,7 @@ First byte <strong>{{d.navigation.first_byte or '—'}}</strong> · DOM ready <s
 <p id=detailTime aria-live=polite></p><h2>Endpoint details</h2>
 <p id=totals></p><div class=actions><button id=copySet>Copy filtered collection</button><button id=saveSet>Download filtered collection</button><a href="postman/environment.json" download>Environment</a></div>
 <p id=notice role=status></p><textarea readonly hidden id=output aria-label="Copy manually"></textarea>
-<p>Choose a test case for its requests. Copy tests into Postman’s post-response editor, or import a collection and its environment. Fill in missing variables and review write operations before sending. Rows show case-specific traffic. Top cards and charts summarize the entire run.</p>
+<p>Choose a test case for its requests. Captured variants are retained in filtered exports. Copy tests into Postman’s post-response editor, or import a collection and its environment. Fill in missing variables and review write operations before sending. Rows show case-specific traffic. Top cards and charts summarize the entire run.</p>
 <div id=inventory><table><thead><tr>{% for label in ['Status','Method','Path and samples','Cases','Calls','Errors','HTTP','Success %','p95 ms','TTFB p95 ms','Postman','Category','Host','Source','Findings'] %}<th>{{label}}</th>{% endfor %}</tr></thead><tbody></tbody></table></div></section>
 <section><h2>Recommendations</h2>{% for e in items %}{% if e.state=='Failing' %}<p>High · {{e.key}} · {{e.codes}} · Check the route, upstream service and server logs.</p>{% elif e.state=='Degraded' %}<p>Medium · {{e.key}} · Compare slow samples with upstream processing times.</p>{% endif %}{% if e.issues %}<p>Review · {{e.path}} · {{e.issues|join(', ')}} · Confirm these observations against the API contract and deployment policy.</p>{% endif %}{% endfor %}
 {% if d.diff %}<h2>Baseline comparison</h2><pre>{{d.diff|tojson(indent=2)}}</pre>{% endif %}
@@ -88,7 +88,7 @@ function timeline(list){
    bar.onclick=()=>detail.textContent=bar.title
  }
 }
-const $=id=>document.getElementById(id), body=document.querySelector('tbody'),reqs={{requests|tojson}},info={{info|tojson}},limit={{d.limit|tojson}}
+const $=id=>document.getElementById(id), body=document.querySelector('tbody'),reqs={{requests|tojson}},variants={{variants|tojson}},info={{info|tojson}},limit={{d.limit|tojson}}
 const filters={},fields={case:'Cases',category:'Categories',method:'Methods',host:'Hosts',source:'Sources',state:'Statuses',code:'HTTP codes'}
 function values(e,k){return k==='case'?e.cases:k==='source'?e.sources:k==='code'?Object.keys(e.codes):[e[k]]}
 for(const [k,label] of Object.entries(fields)){
@@ -100,7 +100,15 @@ let failed=false,shown=[]
 const ok=s=>!s.error&&(s.status===304||s.status>=200&&s.status<300)
 const bad=s=>!!s.error||s.status>=400
 function quantile(rows,k){const a=rows.map(s=>s[k]).filter(x=>Number.isFinite(x)&&x>=0).sort((a,b)=>a-b);return a[Math.ceil(a.length*.95)-1]??'—'}
-function pack(ids){return JSON.stringify({info:{...info,name:'API Scout · '+(filters.case.value||'Selection')},item:ids.map(i=>reqs[i])},null,2)}
+function selectedRequests(i){
+ const samples=series[i].samples.filter(s=>s.template)
+ if(!samples.length)return variants[i]
+ return variants[i].filter((v,j)=>{
+   const s=samples[j]
+   return (!filters.case.value||s.case===filters.case.value)&&(!failed||bad(s))&&(!filters.code.value||String(s.status||'no response')===filters.code.value)
+ })
+}
+function pack(ids){return JSON.stringify({info:{...info,name:'API Scout · '+(filters.case.value||'Selection')},item:ids.flatMap(i=>selectedRequests(i))},null,2)}
 async function copy(text){
  $('output').hidden=true
  try{await navigator.clipboard.writeText(text);$('notice').textContent='Copied to clipboard'}

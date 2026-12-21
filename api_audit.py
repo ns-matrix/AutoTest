@@ -33,6 +33,9 @@ class Audit:
         row['request_headers']={k:'' for k in getattr(req,'headers',{}) if k.lower() not in
             ('authorization','cookie','host','content-length','referer','origin','user-agent','proxy-authorization')
             and not k.startswith('sec-')}
+        from apiscout.templates import capture
+        try:row['template']=capture(req,row['id'])
+        except Exception:row['template_error']='Manual review required'
         self.rows.append(row)
         self.live[req]=(row,time.monotonic())
 
@@ -96,7 +99,7 @@ class Audit:
         body=''.join(('<tr style="background:#ffe3e4;color:#8b1526">' if r['result']=='FAIL' else '<tr>')+''.join('<td>'+escape(str(r.get(k) if r.get(k)!=None else '—'))+'</td>' for k in cols)+'</tr>' for r in rows)
         (d/'api.html').write_text("""<!doctype html><meta charset=utf-8><title>API tests</title>
 <style>body{font:15px system-ui;margin:3%;color:#143450}a{color:teal}table{border-collapse:collapse;font-size:13px}td,th{padding:10px;border-bottom:1px solid #ddd;overflow-wrap:anywhere;min-width:70px}th{background:#163652;color:white}tr:nth-child(even){background:#eff5fa}</style>
-<a href="index.html">Execution report</a> · <a download href="postman_collection.json">Download Postman collection</a> · <a href="api_checks.json">JSON</a>
+<a href="index.html">Execution report</a> · <a download href="scout/postman.zip">Download Postman bundle</a> · <a href="api_checks.json">JSON</a>
 <a href="/client?run="""+escape(d.name)+"""">Review in REST client</a> · <a href="scout/report.html">Filter failures · Case analytics · Postman scripts</a><h1>API tests · Browser traffic</h1><b>"""+str(len(rows))+' requests · '+str(len(seen))+' templates · '+escape(str(counts))+"""</b>
 <p>XHR and fetch only. PASS means HTTP 2xx or 304. Redirects are separate. Case identifies request start. Clock delta is runner receipt minus HTTP Date in seconds, including transit and possible caching. Missing dates are unverified.</p>
 <p>Restore query values, credentials, headers and bodies before using Postman. Review write requests first.</p>

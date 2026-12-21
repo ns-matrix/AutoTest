@@ -51,7 +51,9 @@ def test_workbench(tmp_path,monkeypatch):
             assert 'tokenvalue' not in p.inner_text('#traffic')
             assert p.locator('#analytics').is_visible()
             p.locator('#traffic button').first.click()
-            assert p.input_value('#url')==base+'/history?q='
+            assert p.input_value('#url').startswith(base+'/history?q=%7B%7B') and 'tokenvalue' not in p.input_value('#url')
+            p.click('#send')
+            assert 'placeholders' in p.inner_text('#status')
             p.set_content("""<app-root ng-version="19"><user-card id="card"></user-card></app-root>
             <script>class Card{constructor(){this.price=22;this.password='hidden'}}
             window.ng={getComponent:e=>e.id==='card'?new Card():null,getListeners:()=>[{name:'click'}]}</script>""")

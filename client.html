@@ -46,6 +46,15 @@ function template(x){
  for(const k of [...u.searchParams.keys(),...(x.query||[])])query.append(k,'')
  return {method:x.method,url:u.origin+u.pathname+(query.size?'?'+query:''),headers:Object.fromEntries(Object.keys(x.headers||{}).filter(k=>!/^cookie$/i.test(k)).map(k=>[k,'']))}
 }
+function captured(x){
+ const t=x.template
+ if(!t)return edit(template(x))
+ const url=new URL(x.url)
+ for(const [k,v] of t.query)url.searchParams.append(k,v)
+ edit({method:x.method,url:url.href,headers:t.headers})
+ $('body').value=t.kind==='json'?JSON.stringify(t.body,null,2):t.kind==='urlencoded'?new URLSearchParams(t.body).toString():t.body||''
+ $('status').textContent=x.id+' · '+(x.case||'run')+' · Review template. '+(t.session?'Session required. ':'')+(t.missing.length?'Enter '+t.missing.length+' missing values before sending.':'')
+}
 function edit(x){
  $('method').value=x.method;$('url').value=x.url;$('headers').value=JSON.stringify(x.headers||{},null,2)
  for(const k of ['body','user','password'])$(k).value=''
@@ -59,7 +68,7 @@ function draw(){
  const title=[x.case,x.method,x.url,x.status,x.ms!=null?x.ms+' ms':'',x.time].filter(Boolean).join(' · ')
  if(id!=='favs'&&!title.toLowerCase().includes($(id==='traffic'?'filter':'search').value.toLowerCase()))return
  const row=document.createElement('div');node.append(row)
- btn(row,title,()=>{edit(template(x));if(id==='historyList'&&responses.has(x.time))show(responses.get(x.time))})
+ btn(row,title,()=>{if(id==='traffic')captured(x);else edit(template(x));if(id==='historyList'&&responses.has(x.time))show(responses.get(x.time))})
  if(id==='favs')btn(row,'Remove',()=>{list.splice(i,1);persist()})
  })
  }
@@ -81,7 +90,9 @@ $('file').onchange=async()=>{try{favorites=JSON.parse(await $('file').files[0].t
 $('search').oninput=$('filter').oninput=draw
 $('send').onclick=async()=>{
  try{
- const x=current(),write=!['GET','HEAD','OPTIONS'].includes(x.method)
+ const x=current()
+ if(/%7B%7B|[{][{]/i.test(JSON.stringify([x,$('body').value]))||x.url.includes('/REDACTED'))throw Error('Replace all template placeholders before sending.')
+ const write=!['GET','HEAD','OPTIONS'].includes(x.method)
  if(write&&!confirm('Send '+x.method+' to '+new URL(x.url).origin+'? This may change data.'))return
  $('send').disabled=true;$('status').textContent='Sending…';$('result').textContent=$('meta').textContent=''
  const request=fetch('/client/send',{method:'POST',headers:{'Content-Type':'application/json','X-AutoTest':'reviewed'},body:JSON.stringify({...x,body:$('body').value,confirm:write,username:$('user').value,password:$('password').value})})
@@ -131,7 +142,7 @@ $('startCapture').onclick=async()=>{
 $('runs').add(new Option('Choose a run',''))
 fetch('/history').then(r=>r.json()).then(rows=>{
  for(const x of rows.filter(x=>x.api))$('runs').add(new Option(x.started+' · '+x.id,x.id))
- if(params.get('run')){$('runs').value=params.get('run');$('capture').open=true;$('runs').onchange()}
+ if(params.get('run')){$('runs').value=params.get('run');$('capture').open=true;$('runs').onchange().then(()=>{const x=traffic.find(r=>r.id===params.get('request'));if(x)captured(x)})}
 })
 draw()
 </script></html>

@@ -24,6 +24,7 @@ def overview(directory):
     stats=metrics(run)
     files={k:v for k,v in ARTIFACTS.items() if (directory/v).is_file() and (directory/v).stat().st_size}
     missing=[k for k in ARTIFACTS if k not in files]
+    if (directory/'scout/postman.zip').is_file():files['Postman bundle']='scout/postman.zip'
     cases=[]
     for c in run['cases']:
         row={k:c.get(k) for k in ('id','status','action','title','selector','expected','reason','duration_ms')}

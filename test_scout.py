@@ -16,7 +16,12 @@ def test_export(tmp_path):
     build(tmp_path,[dict(method='GET',url='https://demo.test/token/hidden?secret=value',status=200),
                     dict(method='POST',url='https://other.test/items',source='spec')])
     for p in tmp_path.rglob('*'):
-        if p.is_file():assert '/hidden' not in p.read_text() and 'secret=value' not in p.read_text()
+        if p.suffix=='.zip':
+            import zipfile
+            with zipfile.ZipFile(p) as archive:
+                for name in archive.namelist():
+                    assert archive.read(name)==(tmp_path/'postman'/name).read_bytes()
+        elif p.is_file():assert '/hidden' not in p.read_text() and 'secret=value' not in p.read_text()
     coll=json.loads((tmp_path/'postman/collection.json').read_text())
     assert len(coll['item'])==2 and '{{baseUrl2}}' in str(coll)
 

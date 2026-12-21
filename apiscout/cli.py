@@ -69,6 +69,9 @@ async def capture(url:str,window:int,headers:dict)->tuple:
             api=req.resource_type in ('xhr','fetch','eventsource')
             if api:
                 row=record(req.method,req.url,status=None,time=datetime.now(timezone.utc).isoformat())
+                from .templates import capture as capture_template
+                try:row['template']=capture_template(req,f'API-{len(events)+1:04}')
+                except Exception:pass
                 events.append(row)
                 if req.method in SAFE:urls[req]=row
             if req.method not in SAFE:return await r.abort()

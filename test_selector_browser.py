@@ -139,10 +139,13 @@ def smoke():
         page.get_by_text('API testing & Postman export').click()
         page.locator('#apiSeconds').fill('1')
         page.get_by_text('Test page APIs').click()
-        page.locator('#apiLink').wait_for(timeout=18000)
-        page.goto(base+page.locator('#apiLink').get_attribute('href'))
+        page.locator('#runOverview').wait_for(timeout=18000)
+        page.goto(base+page.locator('#runOverview').get_attribute('href'))
+        page.get_by_role('button',name='API analytics').click()
+        page.frame_locator('#apis iframe').locator('#waterfall').wait_for()
+        page.get_by_role('button',name='Postman & retest').click()
         with page.expect_download() as event:
-            page.get_by_text('Download Postman collection').click()
+            page.get_by_text('Postman collection',exact=True).click()
         assert json.loads(event.value.path().read_text())['info']['schema'].endswith('collection.json')
         browser.close()
     server.should_exit=True
