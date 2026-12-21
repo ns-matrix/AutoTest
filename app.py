@@ -136,6 +136,7 @@ async def execute(rid,cfg):
                 else:
                     page=await browser.new_page(service_workers='block' if os.getenv('AUTOTEST_OFFLINE')=='1' else 'allow',viewport={'width':1280,'height':800})
                 await guard(page)
+                await page.add_init_script('('+flow_graph.PROFILE+')()')
                 page.on('pageerror',lambda err:log('Browser error',str(err)[:400]))
                 page.on('requestfailed',lambda req:log('Network',safe_url(req.url)+' '+str(req.failure)))
                 log('System','Chromium '+browser.version)
@@ -642,3 +643,6 @@ async def live_events():
             await asyncio.sleep(.5)
             idle+=1
     return StreamingResponse(stream_events(),media_type='text/event-stream',headers={'Cache-Control':'no-store','X-Accel-Buffering':'no'})
+
+from rest_client import router as client_router
+app.include_router(client_router)

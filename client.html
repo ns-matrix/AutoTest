@@ -1,0 +1,137 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>AutoTest · REST client</title>
+<style>
+:root{color-scheme:light dark;--bg:#edf3f6;--ink:#193448;--card:white;--line:#c7d6df;--accent:#00776b;--key:#036c91}
+@media(prefers-color-scheme:dark){:root{--bg:#101c28;--ink:#e6f0fa;--card:#192c3d;--line:#486175;--key:#81ddfb}}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui;margin:2% auto;max-width:1280px;padding:14px}section,aside{background:var(--card);border-radius:14px;padding:20px;min-width:0}
+main{display:grid;grid-template-columns:2.6fr 1fr;gap:18px}h1,h2{margin:0 0 12px}h2{font-size:18px}a,em{color:var(--key)}input,textarea,button,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);padding:9px;border-radius:7px;max-width:100%}button,summary{cursor:pointer}button:hover,#send{background:var(--accent);color:white}textarea,pre{font:14px/1.6 monospace;width:100%;overflow-wrap:anywhere;white-space:pre-wrap}pre{max-height:440px;overflow:auto}details,summary{margin:10px 0}.row{display:flex;gap:7px;flex-wrap:wrap}#url{flex:1;min-width:180px}aside button{margin:4px 0;overflow-wrap:anywhere;text-align:left}#status{font-weight:bold}#status.bad{color:#d74848}small{display:block;margin:10px 0}mark{background:#ffdfac;color:#432} @media(max-width:760px){main{grid-template-columns:1fr}}
+</style>
+<a href="/">← Studio</a><h1>REST client</h1><main><section>
+<details id=capture><summary>Captured traffic · open a request template</summary>
+<div class=row><input id=site placeholder="Page URL to capture" aria-label="Page URL"><input id=seconds type=number min=1 max=30 value=5 aria-label="Capture seconds"><button id=startCapture>Capture page</button></div>
+<small>Opens a new Playwright session for 1–30 seconds. Use only authorized pages. Studio saves a report locally.</small>
+<input id=exe placeholder="Chromium executable (optional)"><p id=progress role=status></p>
+<select id=runs aria-label="Capture session"></select> <input id=filter placeholder="Filter case, URL, status"><p><a id=analytics hidden target="_blank">Analytics &amp; Postman exports</a></p><div id=traffic style="max-height:230px;overflow:auto"></div></details>
+<div class=row><select id=method aria-label="Method"><option>GET<option>POST<option>PUT<option>PATCH<option>DELETE<option>HEAD<option>OPTIONS</select>
+<input id=url placeholder="https://example.org/api" aria-label="URL"><button id=send>Send</button></div>
+<small>Review the URL and replace missing values. Requests use a separate HTTP session. Redirects are displayed without following them.</small>
+<label>Headers · JSON object<textarea id=headers rows=3 spellcheck=false>{}</textarea></label>
+<label>Body · text or JSON<textarea id=body rows=5 spellcheck=false></textarea></label>
+<details id=auth><summary>Basic authentication · current request only</summary><input id=user autocomplete=off placeholder=Username><input id=password type=password autocomplete=off placeholder=Password></details>
+<button id=save>☆ Save template</button> <button id=reset>Clear editor</button>
+<p id=status role=status>Ready</p><details><summary>Response headers</summary><pre id=meta></pre></details><pre id=result></pre>
+</section><aside><h2>Favorites</h2><small>Saved locally. Only method, origin, path, parameter names and header names are kept. Review paths for sensitive information.</small>
+<button id=exportBtn>Export</button> <button id=importBtn>Import</button><input id=file type=file hidden accept=".json">
+<div id=favs></div><hr><h2>History</h2><input id=search placeholder="Filter history"><button id=clear>Clear history</button><div id=historyList></div></aside></main>
+<script>
+const $=id=>document.getElementById(id),key='studio.rest.',methods=[...$('method').options].map(x=>x.value)
+let favorites=JSON.parse(localStorage.getItem(key+'favorites')||'[]'),historyRows=JSON.parse(localStorage.getItem(key+'history')||'[]'),traffic=[]
+const responses=new Map()
+function show(y){
+ $('status').className=y.status>=400?'bad':''
+ $('status').textContent='HTTP '+y.status+' · '+y.ms+' ms · TTFB '+y.ttfb+' ms · '+y.time+(y.truncated?' · truncated':'')
+ $('meta').textContent=JSON.stringify(y.headers,null,2)
+ let text=y.text
+ try{text=JSON.stringify(JSON.parse(text),null,2)}catch{}
+ const result=$('result');result.replaceChildren()
+ if(text.length>64000)result.textContent=text
+ else for(const part of text.split(/("[^"\n]*"\s*:|<[^>\n]{1,300}>)/g)){
+   const el=document.createElement(/^["<]/.test(part)?'em':'span');el.textContent=part;result.append(el)
+ }
+}
+function template(x){
+ const u=new URL(x.url)
+ if(!['http:','https:'].includes(u.protocol)||!methods.includes(x.method))throw Error('Unsupported URL or method')
+ const query=new URLSearchParams()
+ for(const k of [...u.searchParams.keys(),...(x.query||[])])query.append(k,'')
+ return {method:x.method,url:u.origin+u.pathname+(query.size?'?'+query:''),headers:Object.fromEntries(Object.keys(x.headers||{}).filter(k=>!/^cookie$/i.test(k)).map(k=>[k,'']))}
+}
+function edit(x){
+ $('method').value=x.method;$('url').value=x.url;$('headers').value=JSON.stringify(x.headers||{},null,2)
+ for(const k of ['body','user','password'])$(k).value=''
+ $('meta').textContent=$('result').textContent='';$('status').textContent='Template loaded. Supply values before sending.';$('capture').open=false
+}
+function btn(node,text,fn){const b=document.createElement('button');b.textContent=text;b.onclick=fn;node.append(b)}
+function draw(){
+ for(const [list,id] of [[favorites,'favs'],[historyRows,'historyList'],[traffic,'traffic']]){
+ const node=$(id);node.replaceChildren()
+ list.forEach((x,i)=>{
+ const title=[x.case,x.method,x.url,x.status,x.ms!=null?x.ms+' ms':'',x.time].filter(Boolean).join(' · ')
+ if(id!=='favs'&&!title.toLowerCase().includes($(id==='traffic'?'filter':'search').value.toLowerCase()))return
+ const row=document.createElement('div');node.append(row)
+ btn(row,title,()=>{edit(template(x));if(id==='historyList'&&responses.has(x.time))show(responses.get(x.time))})
+ if(id==='favs')btn(row,'Remove',()=>{list.splice(i,1);persist()})
+ })
+ }
+}
+function persist(){localStorage.setItem(key+'favorites',JSON.stringify(favorites));localStorage.setItem(key+'history',JSON.stringify(historyRows));draw()}
+function error(e){$('status').textContent=e.message;$('status').className='bad'}
+function current(){
+ const headers=JSON.parse($('headers').value)
+ if(!headers||Array.isArray(headers)||typeof headers!=='object')throw Error('Enter an object for headers')
+ const x={method:$('method').value,url:$('url').value.trim(),headers}
+ template(x);return x
+}
+$('save').onclick=()=>{try{favorites.unshift(template(current()));persist()}catch(e){error(e)}}
+$('clear').onclick=()=>{historyRows=[];responses.clear();persist()}
+$('reset').onclick=()=>edit({method:'GET',url:''})
+$('exportBtn').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(favorites,null,2)],{type:'application/json'}));a.download='favorites.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+$('importBtn').onclick=()=>$('file').click()
+$('file').onchange=async()=>{try{favorites=JSON.parse(await $('file').files[0].text()).map(template).concat(favorites);persist()}catch(e){error(e)}}
+$('search').oninput=$('filter').oninput=draw
+$('send').onclick=async()=>{
+ try{
+ const x=current(),write=!['GET','HEAD','OPTIONS'].includes(x.method)
+ if(write&&!confirm('Send '+x.method+' to '+new URL(x.url).origin+'? This may change data.'))return
+ $('send').disabled=true;$('status').textContent='Sending…';$('result').textContent=$('meta').textContent=''
+ const request=fetch('/client/send',{method:'POST',headers:{'Content-Type':'application/json','X-AutoTest':'reviewed'},body:JSON.stringify({...x,body:$('body').value,confirm:write,username:$('user').value,password:$('password').value})})
+ $('password').value=$('user').value=''
+ const r=await request,y=await r.json()
+ if(!r.ok)throw Error(y.detail)
+ show(y)
+ responses.set(y.time,y)
+ if(responses.size>10)responses.delete(responses.keys().next().value)
+ historyRows=[{...template(x),time:y.time,status:y.status,ms:y.ms},...historyRows].slice(0,100);persist()
+ }catch(e){error(e)}finally{$('send').disabled=false}
+}
+const params=new URLSearchParams(location.search)
+$('runs').onchange=async()=>{
+ const id=$('runs').value;traffic=[];draw()
+ $('analytics').hidden=!id;$('analytics').href='/reports/'+id+'/scout/report.html'
+ if(!id)return
+ const r=await fetch('/reports/'+id+'/api_checks.json')
+ if(r.ok&&$('runs').value===id){traffic=(await r.json()).requests.map(x=>({...x,headers:x.request_headers||{}}));draw()}
+}
+$('startCapture').onclick=async()=>{
+ const trigger=$('startCapture'), progress=$('progress')
+ try{
+   trigger.disabled=true
+   const url=$('site').value.trim()
+   template({url,method:'GET'})
+   progress.textContent='Opening page…'
+   const r=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+     url,mode:'selector',automatic:false,base_url:'',allow_interactions:false,browser_path:$('exe').value,
+     api_window:Math.max(1,Math.min(30,parseInt($('seconds').value)||5))
+   })})
+   const run=await r.json()
+   if(!r.ok)throw Error(JSON.stringify(run.detail))
+   while(true){
+     await new Promise(resolve=>setTimeout(resolve,800))
+     const state=await (await fetch('/status/'+run.id)).json()
+     progress.textContent=state.current||state.status
+     if(state.status==='running')continue
+     if(!state.api_summary)throw Error(state.error||'Capture unavailable')
+     $('runs').add(new Option('Capture · '+run.id,run.id))
+     $('runs').value=run.id;await $('runs').onchange()
+     progress.textContent=state.status+' · '+traffic.length+' API requests · '+(state.cases[0]?.reason||'')
+     break
+   }
+ }catch(e){progress.textContent=e.message}finally{trigger.disabled=false}
+}
+$('runs').add(new Option('Choose a run',''))
+fetch('/history').then(r=>r.json()).then(rows=>{
+ for(const x of rows.filter(x=>x.api))$('runs').add(new Option(x.started+' · '+x.id,x.id))
+ if(params.get('run')){$('runs').value=params.get('run');$('capture').open=true;$('runs').onchange()}
+})
+draw()
+</script></html>

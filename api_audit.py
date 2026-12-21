@@ -30,6 +30,9 @@ class Audit:
         row=dict(id=f'API-{len(self.rows)+1:04}',case=self.run.get('case_id',''),url=url,
                  method=req.method,at=time.time(),system_time=stamp(),status=None,result='PENDING',
                  query=[k for k,v in parse_qsl(parsed.query,keep_blank_values=True) if re.fullmatch(r'[\w.\[\]-]{1,60}',k)])
+        row['request_headers']={k:'' for k in getattr(req,'headers',{}) if k.lower() not in
+            ('authorization','cookie','host','content-length','referer','origin','user-agent','proxy-authorization')
+            and not k.startswith('sec-')}
         self.rows.append(row)
         self.live[req]=(row,time.monotonic())
 
@@ -94,7 +97,7 @@ class Audit:
         (d/'api.html').write_text("""<!doctype html><meta charset=utf-8><title>API tests</title>
 <style>body{font:15px system-ui;margin:3%;color:#143450}a{color:teal}table{border-collapse:collapse;font-size:13px}td,th{padding:10px;border-bottom:1px solid #ddd;overflow-wrap:anywhere;min-width:70px}th{background:#163652;color:white}tr:nth-child(even){background:#eff5fa}</style>
 <a href="index.html">Execution report</a> · <a download href="postman_collection.json">Download Postman collection</a> · <a href="api_checks.json">JSON</a>
-<a href="scout/report.html">Filter failures · Case analytics · Postman scripts</a><h1>API tests · Browser traffic</h1><b>"""+str(len(rows))+' requests · '+str(len(seen))+' templates · '+escape(str(counts))+"""</b>
+<a href="/client?run="""+escape(d.name)+"""">Review in REST client</a> · <a href="scout/report.html">Filter failures · Case analytics · Postman scripts</a><h1>API tests · Browser traffic</h1><b>"""+str(len(rows))+' requests · '+str(len(seen))+' templates · '+escape(str(counts))+"""</b>
 <p>XHR and fetch only. PASS means HTTP 2xx or 304. Redirects are separate. Case identifies request start. Clock delta is runner receipt minus HTTP Date in seconds, including transit and possible caching. Missing dates are unverified.</p>
 <p>Restore query values, credentials, headers and bodies before using Postman. Review write requests first.</p>
 <table><tr>"""+''.join('<th>'+k.replace('_',' ')+'</th>' for k in cols)+'</tr>'+body+'</table>',encoding='utf8')
