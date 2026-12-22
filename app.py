@@ -1,6 +1,7 @@
 import flow_graph
 import dashboard
 from api_audit import Audit
+from media_checks import MediaChecks
 import runtime_links
 from nse_profile import validate_target, verify_data
 from structure import scan as scan_structure, index as structure_index, sample, measure
@@ -118,7 +119,7 @@ async def execute(rid,cfg):
         log('Program error',f'{rid} · {type(exc).__name__}')
 
 async def execute_run(rid,cfg):
-    run=runs[rid]; active.set(run); d=REPORTS/rid; d.mkdir(); pending=set(); api=[]; audit=None
+    run=runs[rid]; active.set(run); d=REPORTS/rid; d.mkdir(); pending=set(); api=[]; audit=None; media=None
     driver=None
     use_driver=bool(run.get('baseline') and cfg.replay_engine=='selenium')
     run['engine']='Selenium input + Playwright evidence' if use_driver else 'Playwright'
@@ -149,6 +150,7 @@ async def execute_run(rid,cfg):
                 page.on('pageerror',lambda err:log('Browser error',str(err)[:400]))
                 page.on('requestfailed',lambda req:log('Network',safe_url(req.url)+' '+str(req.failure)))
                 log('System','Chromium '+browser.version)
+                media=MediaChecks(page.context,run,safe_url)
                 audit=Audit(page.context,run,api,safe_url)
                 async def response(resp,item):
                     try:
@@ -194,6 +196,7 @@ async def execute_run(rid,cfg):
                                 "e=>({tag:e.localName,classes:Array.from(e.classList),role:e.getAttribute('role'),type:e.getAttribute('type')})",timeout=1500)
                         except Exception:
                             log('Evidence','Element metadata unavailable for '+c['id'])
+                    expansion=None
                     watching=False
                     linked_before=None
                     if s.selector in connections:
@@ -244,7 +247,7 @@ async def execute_run(rid,cfg):
                             if not cfg.allow_interactions: c['status']='SKIPPED'; c['reason']='Interactions not authorized'
                             else:
                                 if s.action=='link':
-                                    await visit(page,loc,s,c,d,i,safe_url,driver)
+                                    await visit(page,loc,s,c,d,i,safe_url,driver,media)
                                 else:
                                     try:
                                         await runtime_links.begin(page,s.selector,c,d,i)
@@ -262,6 +265,8 @@ async def execute_run(rid,cfg):
                                         if not await loc.is_enabled() or await loc.evaluate("e=>e.matches('.disabled,.slick-disabled,.swiper-button-disabled')"):
                                             c.update(status='SKIPPED',reason='Control disabled at this boundary')
                                             raise DisabledControl()
+                                    if s.action=='click' and s.observe and not s.expected_selector and not s.direction:
+                                        expansion=await loc.evaluate('''e=>e.matches('button,[role=button]') ? e.getAttribute('aria-expanded') : null''',timeout=3000)
                                     if driver:
                                         await asyncio.to_thread(dispatch,driver,s)
                                     elif s.action=='click': await loc.click(timeout=8000)
@@ -293,6 +298,16 @@ async def execute_run(rid,cfg):
                         c['steps'].append(f'Observe fetch and XHR traffic for {cfg.api_window} seconds')
                         await asyncio.sleep(cfg.api_window)
                     await asyncio.sleep(.8)
+                    if expansion in ('true','false') and c['status']=='INCONCLUSIVE':
+                        desired='false' if expansion=='true' else 'true'
+                        c['expected']='Button aria-expanded changes to '+desired
+                        c['steps'].append('Check disclosure state after click')
+                        try:
+                            from playwright.async_api import expect
+                            await expect(loc).to_have_attribute('aria-expanded',desired,timeout=2000)
+                            c.update(status='PASSED',reason=f'aria-expanded changed from {expansion} to {desired}. Panel content unverified.')
+                        except Exception:
+                            c['steps'].append('Disclosure change could not be confirmed')
                     if i==1 and s.action=='navigate':
                         try:
                             from apiscout.core import navigation
@@ -344,6 +359,10 @@ async def execute_run(rid,cfg):
                         c['steps'].append('Attempt '+s.action+' '+s.selector+' · '+c['status'])
                     c['fixed_title']=bool(s.title)
                     c['purpose']='Check '+(s.expected_selector or s.selector or run['url'])+' · '+c['expected']
+                    try:
+                        await media.inspect(page)
+                    except Exception as exc:
+                        log('Images','DOM check unavailable · '+type(exc).__name__)
                     await collect(page,s,c,d,i,s.data_offset,s.data_tolerance)
                     c['duration_ms']=round(1000*(time.monotonic()-tick))
                     log('Function' if not run.get('baseline') else 'Replay',' · '.join(c['steps']))
@@ -480,6 +499,9 @@ async def execute_run(rid,cfg):
         except Exception as exc:
             run['comparisons']={}
             log('Analysis',type(exc).__name__)
+        if media:
+            media.save(d)
+            log('Images',f'{len(media.rows)} checks · {sum(r["result"]=="FAILED" for r in media.rows)} failures')
         if audit:
             try:
                 audit.save(d)
@@ -507,10 +529,20 @@ async def execute_run(rid,cfg):
         (d/'plan.json').write_text(json.dumps(run.get('workflow',[]),indent=2),encoding='utf8')
         dashboard.export_cases(d,run)
         render(run,d)
-        temp=d/'result.partial'
+        for report_path in [*d.glob('*.html'),d/'scout'/'report.html']:
+            if report_path.is_file():
+                page_html=report_path.read_text(encoding='utf8')
+                if '/studio-ui.js' not in page_html:
+                    with report_path.open('a',encoding='utf8') as output:
+                        output.write("""<script>if(location.protocol.startsWith('http')&&self===top){const bar=document.createElement('script');bar.src='/studio-ui.js';document.body.append(bar)}</script>""")
+        temp=d/'result.partial' 
         temp.write_text(json.dumps(run,indent=2),encoding='utf8')
         temp.replace(d/'result.json')
         live.update(run)
+
+@app.get('/health')
+def health():
+    return {'backend':'online','running':sum(not task.done() for task in jobs)}
 
 @app.get('/studio-ui.js')
 def studio_ui():

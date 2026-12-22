@@ -59,7 +59,10 @@ def overview(directory):
     if totals.get('failures') or run.get('api_summary',{}).get('FAIL'):reasons.append('HTTP or network errors')
     if states.get('Degraded'):reasons.append('Degraded endpoints')
     if run.get('api_summary',{}).get('INCOMPLETE'):reasons.append('Incomplete API requests')
+    media=run.get('media',[])
+    if (directory/'images.json').is_file():files['Image checks']='images.json'
+    if any(x['result']=='FAILED' for x in media):reasons.append('Failed image checks')
     if missing:reasons.append('Missing artifacts')
     return dict(id=directory.name,started=run.get('started'),url=run.get('url'),status=run.get('status'),
                 duration=run.get('duration_ms'),stats=stats,files=files,missing=missing,issues=reasons,
-                cases=cases,coverage=totals,health=states,score=score,navigation=run.get('navigation') or {})
+                media=media,graph=run.get("graph_summary",{}),cases=cases,coverage=totals,health=states,score=score,navigation=run.get('navigation') or {})

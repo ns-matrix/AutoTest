@@ -32,10 +32,10 @@ iframe{display:block;width:100%;height:78vh;border:1px solid #d1dfe5;border-radi
 <div class=row><label for=run>Saved run</label><select id=run></select><button id=refresh>Refresh</button></div>
 <div id=message role=status></div>
 <div id=content hidden><div id=target></div><div id=alert class=notice></div>
-<div class=tabs><button data-page=overview>Overview</button><button data-page=cases>Cases</button><button data-page=apis>API analytics</button><button data-page=postman>Postman &amp; retest</button><button data-page=analysis>Data comparison</button><button data-page=execution>Steps &amp; proof</button><button data-page=graph>DOM graph</button><button data-page=logs>Logs</button><button data-page=files>Evidence</button></div>
+<div class=tabs><button data-page=overview>Overview</button><button data-page=cases>Cases</button><button data-page=apis>API analytics</button><button data-page=images>Images</button><button data-page=postman>Postman &amp; retest</button><button data-page=analysis>Data comparison</button><button data-page=execution>Steps &amp; proof</button><button data-page=graph>DOM graph</button><button data-page=logs>Logs</button><button data-page=files>Evidence</button></div>
 <section id=overview></section>
 <section id=cases hidden><div class=row><input id=search placeholder="Search title, selector or reason" aria-label="Search cases"><select id=state aria-label="Case outcome"><option value="">All outcomes</option><option>FAILED</option><option>INCONCLUSIVE</option><option>SKIPPED</option><option>OBSERVED</option><option>PASSED</option></select></div><div id=results></div></section>
-<section id=apis hidden></section><section id=postman hidden><article><h2>Request review</h2>
+<section id=images hidden></section><section id=apis hidden></section><section id=postman hidden><article><h2>Request review</h2>
 <p>Download the bundle, extract it and import both files in Postman. Select the environment. Supply the listed variables locally and check the URL, headers and body before sending. Writes may modify data.</p>
 <div id=downloads class=links></div><div class=row><input id=lookup placeholder="Find case, endpoint or method" aria-label="Find request"><select id=kind aria-label="Review filter"><option value="">All requests</option><option value="missing">Needs input</option><option value="write">Write methods</option></select></div><p id=readiness role=status></p></article><div id=examples></div></section>
 <section id=analysis hidden></section><section id=execution hidden></section><section id=graph hidden></section><section id=logs hidden></section>
@@ -117,10 +117,36 @@ function view(name,suffix=""){
  for(const t of tabs){const active=t.dataset.page===name;t.classList.toggle('active',active);t.setAttribute('aria-pressed',active);$(t.dataset.page).hidden=!active}
  if(data)history.replaceState(null,'','?run='+data.id+'&view='+page)
  if(name==='cases')cases()
+ if(name==='images')images()
  if(name==='postman')requests()
  embed(name,suffix)
 }
 tabs.forEach(t=>t.onclick=()=>view(t.dataset.page))
+function images(){
+ const box=$('images');box.replaceChildren()
+ const rows=data.media||[]
+ add(box,'h2','Image health')
+ add(box,'p','Network checks verify transfer and content type. DOM checks record dimensions when first seen or changed. One image can have multiple checks.')
+ if(!rows.length){add(box,'p',data.files['Image checks']?'No image traffic observed.':'Run a fresh test to capture image evidence.');return}
+ link(box,'Download image results',root+'images.json').download=''
+ const filter=add(box,'select');filter.setAttribute('aria-label','Image result')
+ for(const key of ['All','FAILED','UNVERIFIED','PASSED'])filter.add(new Option(key,key))
+ const query=add(box,'input');query.placeholder='Search case, URL, format or error'
+ const results=add(box,'div')
+ function draw(){
+  results.replaceChildren()
+  const show=rows.filter(r=>(filter.value==='All'||filter.value===r.result)&&JSON.stringify(r).toLowerCase().includes(query.value.toLowerCase()))
+  add(results,'p',show.length+' of '+rows.length+' checks')
+  for(const r of show.sort((a,b)=>Number(b.result==='FAILED')-Number(a.result==='FAILED'))){
+   const card=add(results,'article','','case '+r.result)
+   add(card,'strong',[r.case,r.kind,r.result,r.status?'HTTP '+r.status:'',r.ms!=null?r.ms+' ms':''].filter(Boolean).join(' · '),r.result==='FAILED'?'issue':'')
+   add(card,'p',r.url).style.overflowWrap='anywhere'
+   add(card,'p',[r.time,r.mime,r.detail||'Incomplete'].filter(Boolean).join(' · '))
+   if(r.case)openSection(card,'View case proof','execution','#'+encodeURIComponent(r.case))
+  }
+ }
+ filter.onchange=query.oninput=draw;draw()
+}
 function cases(){
  const p=$('results');p.replaceChildren()
  const q=$('search').value.toLowerCase(),state=$('state').value
@@ -160,6 +186,11 @@ function paint(){
  $('lookup').value=$('kind').value=''
  for(const id of ['overview','apis','files','analysis','execution','logs','graph'])$(id).replaceChildren()
  const k=add($('overview'),'div','','cards')
+ const full=add($('overview'),'div','','links')
+ if(data.files['Execution report'])link(full,'Full report · Print / PDF',root+'index.html')
+ const checks=data.media||[]
+ openSection(full,checks.filter(x=>x.result==='FAILED').length+' failed image checks / '+checks.length+' checks','images')
+ add($('overview'),'p',s.PASSED+' of '+s.total+' total cases passed · '+(s.total-n)+' undecided · '+(data.graph?.controls??'—')+' controls detected · '+(data.graph?.attempted??'—')+' attempted')
  card(k,'Test cases',s.total,'Includes setup and navigation')
  card(k,'Pass rate',n?s.pass_pct+'%':'—',s.PASSED+' passed / '+n+' decided')
  card(k,'Failed cases',s.FAILED,(s.total-n)+' without a pass/fail verdict')

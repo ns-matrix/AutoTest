@@ -3,9 +3,25 @@
  const $=id=>document.getElementById(id)
  const bar=document.createElement('div')
  bar.style.cssText='position:sticky;top:0;z-index:900;background:#10263e;color:white;padding:12px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;font:600 14px system-ui;border-radius:12px'
- bar.innerHTML='<a href="/?tab=start">Start testing</a><a href="/dashboard">Reports</a><a href="/?tab=settings">Settings</a><span style="margin-left:auto" id="llmState" role="status"></span><button id="probeModel" style="padding:6px 12px;background:#216156;color:white;border:0;border-radius:7px;cursor:pointer">Check LLM</button>'
+ bar.innerHTML='<a href="/?tab=start">Start testing</a><a href="/dashboard">Reports</a><a href="/?tab=settings">Settings</a><span id="backendState" style="margin-left:auto">Backend · checking</span><span id="llmState" role="status"></span><button id="probeModel" style="padding:6px 12px;background:#216156;color:white;border:0;border-radius:7px;cursor:pointer">Check LLM</button>'
  bar.querySelectorAll('a').forEach(a=>a.style.cssText='color:white;text-decoration:none')
+ bar.id='studioHealthBar'
+ const printStyle=document.createElement('style')
+ printStyle.textContent='@media print{#studioHealthBar{display:none!important}}'
+ document.head.append(printStyle)
  document.body.prepend(bar)
+ async function ping(){
+  try{
+   const r=await fetch('/health',{cache:'no-store',signal:AbortSignal.timeout(4000)})
+   if(!r.ok||(await r.json()).backend!=='online')throw Error()
+   $('backendState').textContent='Backend · online'
+   $('backendState').style.color='#87efcf'
+  }catch{
+   $('backendState').textContent='Backend · unreachable'
+   $('backendState').style.color='#ffb8ac'
+  }
+ }
+ ping();setInterval(ping,15000)
  const read=()=>JSON.parse(localStorage.getItem('studioModel')||'{"base_url":"http://127.0.0.1:31415/v1","model":"auto"}')
  const key=c=>sessionStorage.getItem('studioKey:'+c.base_url)||''
  const config=()=>{const c=read();return {...c,api_key:key(c)}}
@@ -62,6 +78,7 @@
   const note=$('pilotNote'),q=$('goal').value.trim()
   const url=$('pilotUrl').value.trim()||q.match(/https?:\/\/[^\s]+/)?.[0]
   if(!url)return note.textContent='Add a website URL.'
+  const includeAll=$('allScope').checked
   const fill=$('tryText').checked
   $('approve').checked=false
   const say=text=>{const line=document.createElement('div');line.style.cssText='border-left:3px solid #148574;padding:8px 14px;background:#eef8f6;margin:6px 0;overflow-wrap:anywhere';line.textContent=text;$('dialogue').append(line);$('dialogue').scrollTop=$('dialogue').scrollHeight}
@@ -92,21 +109,42 @@
      message='LLM selection'
     }catch(e){ids=[];message='Planning failed · '+e.message+' · select manually'}
    }else if(q){ids=[];message='LLM disabled · select manually'}
+   const matches=new Set(message==='LLM selection'?ids:[])
+   if(includeAll&&matches.size){ids=items.map(x=>x.id);message='All discovered · '+matches.size+' model matches ·'}
    say('Assistant · '+message+' selected '+ids.length+' cases. Review actions below or revise your goal.')
    const choices=[]
    for(const x of items){
     const label=document.createElement('label'),box=document.createElement('input')
     box.type='checkbox';box.checked=ids.includes(x.id);choices.push(box)
-    label.append(box,' '+x.action+' · '+x.tag+' · '+x.label+' · '+data.plan[x.id].source+' '+(x.classes||[]).map(v=>'.'+v).join(' '))
+    label.append(box,matches.has(x.id)?' ★ ':' ',x.action+' · '+x.tag+' · '+x.label+' · '+data.plan[x.id].source+' '+(x.classes||[]).map(v=>'.'+v).join(' '))
     $('proposal').append(label)
    }
    const count=()=>{note.textContent=message+' · '+choices.filter(b=>b.checked).length+' of '+items.length+' cases selected · '+data.items.length+' elements detected'}
+   const kind=$('matchAction'), query=$('matchCase')
+   query.value='';kind.replaceChildren(new Option('All actions',''))
+   for(const name of new Set(items.map(x=>x.action)))kind.add(new Option(name,name))
+   function filter(){
+    choices.forEach((box,i)=>{
+     const show=(!kind.value||items[i].action===kind.value)&&box.parentElement.textContent.toLowerCase().includes(query.value.trim().toLowerCase())
+     box.parentElement.style.display=show?'block':'none'
+    })
+    count()
+   }
+   query.oninput=kind.onchange=filter
+   for(const id of ['matchOnly','matchAdd'])$(id).onclick=()=>{
+    choices.forEach(box=>box.checked=box.parentElement.style.display!=='none'||(id==='matchAdd'&&box.checked))
+    query.value=kind.value='';filter()
+   }
    $('proposal').onchange=count;count()
    $('toggleAll').onclick=()=>{const v=!choices.every(b=>b.checked);choices.forEach(b=>b.checked=v);count()}
    $('launch').hidden=false
    $('pilotRun').onclick=()=>{
-    if(fill!==$('tryText').checked||url!==($('pilotUrl').value.trim()||$('goal').value.trim().match(/https?:\/\/[^\s]+/)?.[0])||q!==$('goal').value.trim())return note.textContent='Website or goal changed. Build the plan again.'
+    if(includeAll!==$('allScope').checked||fill!==$('tryText').checked||url!==($('pilotUrl').value.trim()||$('goal').value.trim().match(/https?:\/\/[^\s]+/)?.[0])||q!==$('goal').value.trim())return note.textContent='Website or goal changed. Build the plan again.'
     const selected=data.plan.filter((x,i)=>choices[i].checked)
+    if(choices.some(box=>box.checked&&box.parentElement.style.display==='none')){
+     query.value=kind.value='';filter()
+     return note.textContent='Showing hidden selections too. Review the complete selection and run again.'
+    }
     if(!selected.length||selected.length>300)return note.textContent='Select 1–300 cases.'
     if(selected.some(x=>x.action!=='visible')&&!$('approve').checked)return note.textContent='Review and authorize selected interactions first.'
     if(selected.some(x=>['fill','search'].includes(x.action))&&!$('term').value.trim())return note.textContent='Enter a search term.'

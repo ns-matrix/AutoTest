@@ -17,9 +17,13 @@ label{font-weight:550}input,select,textarea{background:#fbfcfe;max-width:100%}in
 <p>Discovery reads this page. A goal sends your request and control labels to the saved model. Runs may send case data for review. Clear the endpoint in Settings for local browser checks only.</p>
 <div class="grid"><label>Search term<input id="term" value="test" maxlength="100"></label><button class="primary" id="buildPlan">Build test plan</button></div>
 <label><input type="checkbox" id="tryText"> Test empty plain text fields with the search term and verify readback. May trigger autosave.</label>
+<label><input id="allScope" type="checkbox"> Include all discovered cases even with a goal. Model matches are marked for review.</label>
 <div id="dialogue" role="log" style="max-height:180px;overflow:auto"></div><p id="pilotNote" role="status"></p>
 <div hidden id="launch"><button id="toggleAll">Select all / clear</button>
-<div id="proposal" style="max-height:340px;overflow:auto;overflow-wrap:anywhere;margin:16px 0"></div>
+<div class="grid"><label>Find a label, selector or class<input id="matchCase"></label>
+<label>Action<select id="matchAction"><option value="">All actions</option></select></label></div>
+<button id="matchOnly">Select only matches</button> <button id="matchAdd">Add matches</button>
+<div id="proposal"  style="max-height:340px;overflow:auto;overflow-wrap:anywhere;margin:16px 0"></div>
 <p>Visibility checks only confirm presence on screen. Review clicks, searches and links for side effects. Discovery covers up to 300 visible elements in the main document.</p>
 <label><input type="checkbox" id="approve"> I authorize these selected interactions</label>
 <button class="primary" id="pilotRun">Run selected tests</button></div></section>

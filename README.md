@@ -108,3 +108,5 @@ python -m uvicorn app:app --host 127.0.0.1 --port 3030
 Discovery samples up to 300 visible candidates from the main document per scan. Hidden menus, deep navigation, frames, shadow roots and lazy content may require separate tests. The scan does not establish complete site coverage. The status bar is part of the live application and is omitted inside embedded panels and portable reports.
 
 The package now reads requirements.txt for dependencies. Keep the source checkout for the dashboard HTML and app.py. For local QA with Chromium set AUTOTEST_BROWSER to its executable and run python -m pytest -q test_studio_ui.py with pytest installed. The test uses a local simulated chat service.
+
+[Full report, image diagnostics and verification](REPORT_QA.md)
