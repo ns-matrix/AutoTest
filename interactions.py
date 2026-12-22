@@ -34,7 +34,7 @@ async def verify(page, step, case, previous=None):
     case['steps'].append('Verify '+case['expected'])
     case.update(status='PASSED',reason='Verified '+case['expected'])
 
-async def visit(page, loc, step, case, directory, number, clean, driver=None):
+async def visit(page, loc, step, case, directory, number, clean, driver=None, media=None):
     """Follow the real link, record the destination and restore the source."""
     source=page.url
     href=await loc.evaluate("e=>e.matches('a[href]:not([download])')?e.href:null",timeout=4000)
@@ -70,6 +70,9 @@ async def visit(page, loc, step, case, directory, number, clean, driver=None):
         url=destination.url
         status=next((s for u,s in reversed(documents) if u==url.split('#')[0]),None)
         name=f'{number}-destination.jpg'
+        if media:
+            try: await media.inspect(destination)
+            except Exception: case['steps'].append('Destination image state unavailable')
         await destination.screenshot(path=str(directory/name),full_page=True,timeout=8000)
         case['destination']=dict(url=clean(url),title=await destination.title(),http=status,
             text=(await destination.locator('body').inner_text(timeout=3000))[:1600],image=name)

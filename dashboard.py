@@ -27,9 +27,9 @@ def overview(directory):
     if (directory/'scout/postman.zip').is_file():files['Postman bundle']='scout/postman.zip'
     cases=[]
     for c in run['cases']:
-        row={k:c.get(k) for k in ('id','status','action','title','selector','expected','reason','duration_ms')}
+        row={k:c.get(k) for k in ('id','status','action','title','selector','expected','reason','duration_ms','element','steps')}
         row['evidence']=[]
-        names=[c.get(k) for k in ('failure_image','scene','target_image','before','after','report_image')]
+        names=[c.get(k) for k in ('failure_image','scene','target_image','before','after','before_context','after_context','report_image')]
         names.append((c.get('destination') or {}).get('image'))
         names.extend(x.get('focus') or x.get('image') for x in c.get('linked_outputs',[]))
         for name in dict.fromkeys(filter(None,names)):
@@ -59,7 +59,10 @@ def overview(directory):
     if totals.get('failures') or run.get('api_summary',{}).get('FAIL'):reasons.append('HTTP or network errors')
     if states.get('Degraded'):reasons.append('Degraded endpoints')
     if run.get('api_summary',{}).get('INCOMPLETE'):reasons.append('Incomplete API requests')
+    media=run.get('media',[])
+    if (directory/'images.json').is_file():files['Image checks']='images.json'
+    if any(x['result']=='FAILED' for x in media):reasons.append('Failed image checks')
     if missing:reasons.append('Missing artifacts')
     return dict(id=directory.name,started=run.get('started'),url=run.get('url'),status=run.get('status'),
                 duration=run.get('duration_ms'),stats=stats,files=files,missing=missing,issues=reasons,
-                cases=cases,coverage=totals,health=states,score=score,navigation=run.get('navigation') or {})
+                media=media,graph=run.get("graph_summary",{}),cases=cases,coverage=totals,health=states,score=score,navigation=run.get('navigation') or {})
