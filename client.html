@@ -34,6 +34,12 @@ function show(y){
  let text=y.text
  try{text=JSON.stringify(JSON.parse(text),null,2)}catch{}
  const result=$('result');result.replaceChildren()
+ if(y.preview){
+  const img=document.createElement('img');img.alt='Image response';img.style.cssText='display:block;max-width:100%;max-height:420px'
+  img.onerror=()=>result.textContent='Image could not be decoded'
+  img.onload=()=>result.append(document.createTextNode(img.naturalWidth+' × '+img.naturalHeight))
+  img.src=y.preview;result.append(img);return
+ }
  if(text.length>64000)result.textContent=text
  else for(const part of text.split(/("[^"\n]*"\s*:|<[^>\n]{1,300}>)/g)){
    const el=document.createElement(/^["<]/.test(part)?'em':'span');el.textContent=part;result.append(el)

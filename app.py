@@ -1,7 +1,7 @@
 import flow_graph
 import dashboard
 from api_audit import Audit
-from media_checks import MediaChecks
+from media_checks import MediaChecks, PreviewStore
 import runtime_links
 from nse_profile import validate_target, verify_data
 from structure import scan as scan_structure, index as structure_index, sample, measure
@@ -151,6 +151,9 @@ async def execute_run(rid,cfg):
                 page.on('requestfailed',lambda req:log('Network',safe_url(req.url)+' '+str(req.failure)))
                 log('System','Chromium '+browser.version)
                 media=MediaChecks(page.context,run,safe_url)
+                media.previews=PreviewStore(d)
+                try: await media.previews.open(browser)
+                except Exception: log('Images','Preview renderer unavailable')
                 audit=Audit(page.context,run,api,safe_url)
                 async def response(resp,item):
                     try:
@@ -482,6 +485,9 @@ async def execute_run(rid,cfg):
                     run['conclusion']=observation(await ask(cfg,[{'role':'system','content':'Return only JSON with observation: a concise QA conclusion based on supplied verdicts, no invented findings.'},{'role':'user','content':json.dumps(facts)[:12000]}]),'See recorded verdicts and reasons.') if cfg.base_url else 'LLM disabled.'
                 except Exception:run['conclusion']='LLM conclusion unavailable; see recorded verdicts.'
             finally:
+                if media and media.previews:
+                    try: await media.previews.close()
+                    except Exception: log('Images','Preview renderer stopped')
                 if not driver: await browser.close()
     except Exception as e: log('Error',str(e)[:700]); outcome='error'; run['error']=str(e)[:1000]; run['conclusion']='Execution interrupted: '+str(e)[:300]+'; completed cases retained.'
     finally:

@@ -6,6 +6,8 @@ from datetime import datetime
 import re
 import httpx
 from fastapi import APIRouter, Request, HTTPException
+import base64
+from media_checks import IMAGE_TYPES
 from fastapi.responses import HTMLResponse,JSONResponse
 from workflow import check_url
 from studio_extra import log
@@ -60,8 +62,11 @@ async def send(request:Request):
                     if len(buf)>524288:break
                 elapsed=round((monotonic()-started)*1000,1)
                 log('API',f'REST client {method} · HTTP {r.status_code} · {elapsed} ms')
-                return JSONResponse(dict(status=r.status_code,ms=elapsed,ttfb=ttfb,time=datetime.now().astimezone().isoformat(),
+                mime=r.headers.get('content-type','').split(';')[0].strip().lower()
+                image=mime in IMAGE_TYPES
+                preview=('data:'+mime+';base64,'+base64.b64encode(buf).decode()) if image and buf and len(buf)<=524288 else None
+                return JSONResponse(dict(preview=preview,status=r.status_code,ms=elapsed,ttfb=ttfb,time=datetime.now().astimezone().isoformat(),
                     headers={k:v for k,v in r.headers.items() if k in ('content-type','date','content-length','cache-control','retry-after','content-encoding')},
-                    text=bytes(buf[:524288]).decode('utf8','replace'),truncated=len(buf)>524288),headers={'Cache-Control':'no-store'})
+                    text=('Image response' if image else bytes(buf[:524288]).decode('utf8','replace')),truncated=len(buf)>524288),headers={'Cache-Control':'no-store'})
     except (httpx.HTTPError,httpx.InvalidURL,ValueError,TypeError) as exc:
         raise HTTPException(400,'Request failed · '+type(exc).__name__) from None
