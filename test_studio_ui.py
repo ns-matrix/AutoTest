@@ -13,7 +13,7 @@ def test_connection_plan_evidence():
     def page():
         return """<button class="cta" id="open" aria-controls="result" onclick="document.querySelector('#result').textContent='Ready'">Open</button>
         <output id="result">Waiting</output><input type="text"><textarea></textarea><a href="/help">Help</a><script>document.querySelector('#open').addEventListener('click',()=>{
-          for(const src of ['/good.png','/bad.webp','/missing.jpg']){const img=new Image();img.src=src;document.body.append(img)}
+          for(const src of ['/good.png','/bad.webp','/missing.jpg']){const img=new Image();img.width=60;img.height=40;img.src=src;document.body.append(img)}
         })</script>"""
     @fixture.get('/toggle',response_class=HTMLResponse)
     def toggle():
@@ -111,7 +111,18 @@ def test_connection_plan_evidence():
             assert any(x.get('status')==404 and x['result']=='FAILED' for x in rows)
             p.click('[data-page=images]')
             expect(p.locator('#images')).to_contain_text('missing.jpg')
+            expect(p.locator('#images img[alt="Captured image"]').first).to_be_visible()
+            card=p.locator('#images article').filter(has_text='good.png').first
+            card.get_by_text('Retry image GET').click()
+            expect(card.locator('img[alt="New response"]')).to_be_visible()
+            expect(p.locator('#images img[alt="Broken image location"]').first).to_be_visible()
+            p.goto(base+'/client')
+            p.fill('#url',target+'/good.png')
+            p.click('#send')
+            expect(p.locator('#result img')).to_be_visible()
+            assert all(not r.get('preview') for r in rows if r['result']=='FAILED')
             p.goto(base+'/reports/'+rid+'/index.html')
+            expect(p.locator('img[alt="Captured thumbnail"]').first).to_be_visible()
             expect(p.locator('#backendState')).to_contain_text('online')
             expect(p.locator('#images')).to_contain_text('Image checks')
             with httpx.Client(trust_env=False) as client:

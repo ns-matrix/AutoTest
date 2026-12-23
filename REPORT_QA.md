@@ -31,3 +31,13 @@ The backend indicator polls /health every 15 seconds. The model indicator shows 
 ## Local results
 
 55 pytest tests passed with two dependency warnings. The separate Chromium replay script exited successfully. The fixtures exercised a valid PNG, a JPG 404, a corrupt WebP returned as HTTP 200, a simulated HTTP/2 transport error, CSS class filtering, adding text fields, model selection with full coverage enabled, a verified disclosure change and an inconclusive click. A separate local run recorded navigation plus 12 button checks, 12 screenshot pairs and 13 expected-versus-actual sections across 24 PDF pages. Backend and model indicators were present on the execution, analysis, graph, API and waterfall pages. The model was unchecked during the larger run. Live NSE, live model quality and Windows behavior remain unverified.
+
+## Image previews · 23 December 2026
+
+Open Reports → Images or API analytics → Image endpoints & previews. The dashboard groups by recorded URL, with 40 groups per page. Query values are removed, so one group can represent multiple requests or different files. Expand Check history for individual results. The full printable report includes local thumbnails and labels broken-image location screenshots separately.
+
+For new runs, the browser captures eligible image response bodies and renders WebP thumbnails in an isolated offline browser context. Viewing a report does not download the source images again. Thumbnails are stored in the run folder and can contain private data. The capture budget is 4 MiB per response, 500 unique previews, 24 MiB of preview files, up to 256 queued tasks and 50 visible broken-image crops per run. Unsupported, oversized, cached, failed or undecodable responses may have no thumbnail. Keep the original run folder with the HTML.
+
+Retry image GET sends a new request using the displayed URL without cookies, credentials or the original query. The same network policy as the REST client applies. Check authorization and the endpoint before using it. This can produce a different result from the original browser session. It leaves the original evidence unchanged. REST image responses up to 512 KiB can be displayed inline. Use a new capture to populate older reports.
+
+Validation with a local copy of a 5,151-row export identified 2,843 failed checks for 51 distinct recorded URLs. Filtering and opening one 91-entry history generated zero external requests. Browser fixtures include a valid image, a missing resource and invalid image bytes.

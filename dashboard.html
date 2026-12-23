@@ -136,14 +136,67 @@ function images(){
  function draw(){
   results.replaceChildren()
   const show=rows.filter(r=>(filter.value==='All'||filter.value===r.result)&&JSON.stringify(r).toLowerCase().includes(query.value.toLowerCase()))
-  add(results,'p',show.length+' of '+rows.length+' checks')
-  for(const r of show.sort((a,b)=>Number(b.result==='FAILED')-Number(a.result==='FAILED'))){
-   const card=add(results,'article','','case '+r.result)
-   add(card,'strong',[r.case,r.kind,r.result,r.status?'HTTP '+r.status:'',r.ms!=null?r.ms+' ms':''].filter(Boolean).join(' · '),r.result==='FAILED'?'issue':'')
-   add(card,'p',r.url).style.overflowWrap='anywhere'
-   add(card,'p',[r.time,r.mime,r.detail||'Incomplete'].filter(Boolean).join(' · '))
-   if(r.case)openSection(card,'View case proof','execution','#'+encodeURIComponent(r.case))
+  const groups=new Map()
+  for(const r of show){
+   if(!groups.has(r.url))groups.set(r.url,[])
+   groups.get(r.url).push(r)
   }
+  const list=[...groups.values()].sort((a,b)=>Number(b.some(r=>r.result==='FAILED'))-Number(a.some(r=>r.result==='FAILED')))
+  add(results,'p',list.length+' recorded URLs · '+show.length+' of '+rows.length+' checks · Query values are omitted.')
+  let offset=0
+  function more(){
+   for(const group of list.slice(offset,offset+40)){
+    const failed=group.filter(r=>r.result==='FAILED'),r=failed[0]||group[0]
+    const card=add(results,'article','','case '+r.result)
+    add(card,'strong',failed.length+' failed / '+group.length+' checks',failed.length?'issue':'')
+    add(card,'p',r.url).style.overflowWrap='anywhere'
+    add(card,'p',[r.case,r.time,r.mime,r.detail||'Incomplete'].filter(Boolean).join(' · '))
+    const samples=new Map()
+    for(const row of group)if(/^preview-[a-f0-9]{64}\.webp$/.test(row.preview))samples.set(row.preview,row)
+    for(const [file,row] of samples){
+     const anchor=link(card,'Captured · '+row.id+' · '+row.case,root+file)
+     anchor.target='_blank';anchor.rel='noopener'
+     const pic=add(anchor,'img');pic.loading='lazy';pic.alt='Captured image';pic.src=root+file
+     pic.style.cssText='display:block;max-width:100%;max-height:190px;margin:10px 0'
+    }
+    const broken=group.find(row=>/^broken-IMG-\d+[.]jpg$/.test(row.broken_crop))
+    if(broken){
+     const a=link(card,'Page crop · broken image location · '+broken.case,root+broken.broken_crop)
+     a.target='_blank';a.rel='noopener'
+     const image=add(a,'img');image.src=root+broken.broken_crop;image.alt='Broken image location';image.loading='lazy'
+     image.style.cssText='display:block;max-width:100%;max-height:150px'
+    }
+    if(!samples.size)add(card,'p','No decoded image captured for these checks.','muted')
+    const retry=add(card,'button','Retry image GET')
+    const output=add(card,'div')
+    retry.onclick=async()=>{
+     retry.disabled=true;output.textContent='Loading recorded URL without credentials or query values…'
+     try{
+      const response=await fetch('/client/send',{method:'POST',headers:{'Content-Type':'application/json','X-AutoTest':'reviewed'},body:JSON.stringify({url:r.url,method:'GET',headers:{Accept:'image/*'}})})
+      const y=await response.json()
+      if(!response.ok)throw Error(y.detail)
+      output.textContent='New request · HTTP '+y.status+' · '+y.ms+' ms · Original results unchanged'
+      if(!y.preview){add(output,'p',y.truncated?'Response exceeds preview limit':'No previewable image returned');return}
+      const img=add(output,'img');img.alt='New response';img.style.cssText='display:block;max-width:100%;max-height:280px'
+      img.onerror=()=>add(output,'p','Response could not be decoded')
+      img.src=y.preview
+     }catch(e){output.textContent='Retry failed · '+e.message}finally{retry.disabled=false}
+    }
+    const details=add(card,'details')
+    add(details,'summary','Check history · '+group.length)
+    details.ontoggle=()=>{
+     if(!details.open||details.childElementCount>1)return
+     for(const item of group){
+      const line=add(details,'p',[item.id,item.case,item.time,item.kind,item.result,item.status?'HTTP '+item.status:'',item.ms!=null?item.ms+' ms':'',item.timing,item.detail,item.preview_note].filter(Boolean).join(' · '))
+      if(item.case)openSection(line,'View case proof','execution','#'+encodeURIComponent(item.case))
+     }
+    }
+   }
+   offset+=40
+   if(offset<list.length){const next=add(results,'button','Show more images');next.onclick=()=>{next.remove();more()}}
+  }
+  more()
+
  }
  filter.onchange=query.oninput=draw;draw()
 }
@@ -209,6 +262,7 @@ function paint(){
  const panel=add($('apis'),'article');add(panel,'h2','API outcomes')
  for(const [name,value] of Object.entries(data.health))metric(panel,name,value)
  add(panel,'p',c.documented?c.matched+' of '+c.documented+' documented operations observed':'Site-wide coverage unknown. A complete API contract is required.')
+ openSection(panel,'Image endpoints & previews','images')
  openSection(panel,'Review Postman requests','postman')
  const issues=add(panel,'div')
  if(data.files.Waterfall)fetch(root+'scout/report.json').then(r=>r.json()).then(summary=>{
