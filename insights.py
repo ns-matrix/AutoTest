@@ -207,7 +207,7 @@ def render_analysis(run,d):
     header,article{padding:24px;background:white;border-radius:14px;margin-bottom:18px}
     h1,h2{line-height:1.2}a{color:#09665e;font-weight:650}ins,del{display:block;padding:6px;text-decoration:none}
     ins{background:#d9f5e8}del{background:#ffe1df}img{max-height:260px;max-width:100%}
-    pre{white-space:pre-wrap}summary{cursor:pointer}aside{float:right} @media print{aside{display:none}body{background:white}}
+    pre{white-space:pre-wrap}summary{cursor:pointer}aside{float:right} @media screen{body{max-width:none;margin:0;padding:clamp(12px,2vw,28px);box-sizing:border-box}} @media print{aside{display:none}body{background:white}}
     </style><header><a href="graph.html">Graph and evidence</a> · <a href="index.html">Execution report</a> · <a href="analysis.json">Analysis JSON</a>''',
     f'<h1>Data analysis · {d.name}</h1><p>{e(run["url"])} · {e(run["started"])} · {e(run["status"])}</p>',
     f'<b>{stats["total"]} cases · {stats["PASSED"]} passed · {stats["FAILED"]} failed · {run["duration_ms"]} ms</b>']

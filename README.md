@@ -36,6 +36,7 @@ saved HTML and the sandboxed explorer work without a server or internet access.
 - The cross-page navigation includes real backend and model-connection status.
   The workspace exposes Test assistant, Test workspace, LLM playground, Live activity,
   Reports & replay and Settings directly.
+- The workspace and developer report use the full browser width. Saved report documents expand inline with the page rather than using a fixed-height nested scrollbar. Open standalone for a separate window; print styling is unchanged. Graph/log panes keep their own bounded scrolling when useful.
 - No Tailwind CDN, npm build, external fonts, or new runtime dependencies are needed.
   Test execution, authorization, local storage, API contracts and replay logic are unchanged.
 
@@ -49,7 +50,7 @@ python -m unittest test_ui_refresh -v
 Set `AUTOTEST_BROWSER` to your installed Chromium/Chrome executable. The smoke test
 uses local deterministic responses and checks desktop/tablet/mobile widths (1440,
 768, 320 px), navigation, reduced motion, focus, request results and report filters;
-it does not send requests to real target websites. Without that variable, only the
+it also checks long saved reports, expandable evidence, anchor navigation and mobile width. It does not send requests to real target websites. Without that variable, only the
 static tests run. The existing integration tests remain available separately.
 
 ## Components

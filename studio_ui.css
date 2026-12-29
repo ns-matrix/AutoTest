@@ -146,7 +146,7 @@
 #studioHealthBar :focus-visible { outline-color:#82e7e1; }
 
 /* Workspace: guided navigation and visual grouping of the original test controls. */
-.workspace-page .studio-shell { width:min(100%, 1280px); margin:auto; padding:24px clamp(12px,3vw,32px) 42px; }
+.workspace-page .studio-shell { width:100%; max-width:none; margin:0; padding:20px clamp(12px,2vw,28px) 36px; }
 .workspace-page .workspace-header {
   display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap;
   background:#fff; color:var(--at-text); border:1px solid var(--at-line); border-radius:var(--at-radius);
@@ -190,9 +190,16 @@
 .workspace-page #pilotNote, .workspace-page #batchNote, .workspace-page #saveNote { color:var(--at-primary-hover); }
 
 /* Report dashboard and REST client. */
-.dashboard-page main { width:min(100%, 1500px); max-width:none; padding:26px clamp(12px,3vw,36px); }
+.dashboard-page main { width:100%; max-width:none; margin:0; padding:18px clamp(12px,2vw,28px) 28px; }
+.dashboard-page main>.row { margin:4px 0 12px; }
+.dashboard-page .notice { margin:10px 0; padding:12px 16px; }
+.dashboard-page #target { color:var(--at-muted); font-size:13px; }
+.dashboard-page .report-embed { width:100%; min-width:0; }
+.dashboard-page .frame-tools { display:flex; justify-content:flex-end; padding:2px 0 8px; }
+.dashboard-page .frame-tools a { font-size:12px; font-weight:650; padding:4px 0; }
+.dashboard-page iframe.report-frame { display:block; width:100%; max-width:100%; min-width:0; height:clamp(360px,70dvh,900px); border:0; border-radius:0; background:transparent; }
 .dashboard-page .tabs { top:0; position:sticky; z-index:3; box-shadow:var(--at-shadow); }
-.dashboard-page main>.row:nth-child(2) { padding:14px; border:1px solid var(--at-line); border-radius:var(--at-radius); background:white; }
+.dashboard-page main>.row:nth-child(2) { padding:10px 12px; border:1px solid var(--at-line); border-radius:var(--at-radius); background:white; }
 .dashboard-page .card strong { font-size:clamp(23px,3vw,32px); font-variant-numeric:tabular-nums; }
 .dashboard-page .card { padding:18px; }
 .dashboard-page .card small { display:block; line-height:1.5; }
@@ -201,7 +208,7 @@
 .dashboard-page #images > input, .dashboard-page #images > select { margin:6px; }
 .dashboard-page .links { gap:8px; }
 .client-page { --bg:var(--at-bg); --ink:var(--at-text); --card:var(--at-surface); --line:var(--at-line); --key:var(--at-primary-hover); }
-.client-page .client-shell { max-width:1420px; margin:auto; padding:24px clamp(12px,3vw,32px); }
+.client-page .client-shell { width:100%; max-width:none; margin:0; padding:20px clamp(12px,2vw,28px); }
 .client-page main { grid-template-columns:minmax(0,2.5fr) minmax(230px,1fr); align-items:start; }
 .client-page section, .client-page aside { border:1px solid var(--at-line); border-radius:var(--at-radius); box-shadow:var(--at-shadow); }
 .client-page #url { flex:1 1 220px; min-width:0; }
@@ -214,7 +221,7 @@
 
 /* Activity console keeps room for the scrollable stream, including in an iframe. */
 .logs-page { display:flex; flex-direction:column; min-height:100%; height:auto; }
-.logs-page main { width:min(100%,1400px); flex:1 1 auto; height:auto; min-height:0; padding:16px clamp(10px,2vw,24px); }
+.logs-page main { width:100%; max-width:none; margin:0; flex:1 1 auto; height:auto; min-height:0; padding:16px clamp(10px,2vw,24px); }
 .logs-page header { background:transparent; }
 .logs-page #entries { max-height:66vh; min-height:180px; }
 .logs-page #counts b { background:var(--at-surface); color:var(--at-text); border:1px solid var(--at-line); border-radius:9px; padding:9px 12px; }

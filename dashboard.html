@@ -23,7 +23,7 @@ main>.row{margin:8px 0 20px}small,.muted{color:#50697c;font-size:13px}#run{flex:
 @media(max-width:420px){.cards{grid-template-columns:1fr}.row>*{max-width:100%}nav{gap:4px}}
 
 main{max-width:1500px;padding-inline:3%}.tabs{position:sticky;top:0;background:#f2f5f8;padding:10px 0;z-index:3;border-bottom:1px solid #cdd9df}
-iframe{display:block;width:100%;height:78vh;border:1px solid #d1dfe5;border-radius:14px;background:white}
+iframe{display:block;width:100%;max-width:100%;border:0;background:transparent}
 #examples pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#102c41;color:#d3f6ee;padding:14px;border-radius:9px;max-height:360px;overflow:auto}
 #examples article{margin-bottom:10px}#examples summary{cursor:pointer;font-weight:650}
 @media(max-width:720px){.tabs{position:static}.tabs button{padding:8px}}
@@ -62,20 +62,137 @@ function assets(p,keys){
  }
  return row
 }
+// Saved reports remain separate HTML documents so their relative evidence links,
+// scripts and print layouts keep working. Fit their screen layout into this page.
+function fitReportFrame(frame,standalone){
+ let observer,frameObserver,child,doc,queued=0,anchorPending=false,lastWidth=0
+ const cleanupChild=()=>{
+   observer?.disconnect();frameObserver?.disconnect()
+   try{child?.removeEventListener('hashchange',onHash)}catch{}
+   if(doc)doc.removeEventListener('click',onLink)
+   window.removeEventListener('resize',updatePane)
+   if(queued)cancelAnimationFrame(queued)
+   queued=0;child=doc=null;lastWidth=0;anchorPending=false
+ }
+ function onHash(){anchorPending=true;schedule()}
+ function onLink(event){
+   const a=event.target.closest?.('a[href]')
+   if(!a||a.hasAttribute('download')||a.target||event.defaultPrevented)return
+   const dest=new URL(a.href,doc.baseURI)
+   if(dest.origin!==location.origin)return
+   // Do not open the Studio or another app screen inside the report iframe.
+   if(['/','/dashboard','/client','/logs'].includes(dest.pathname)){a.target='_top';return}
+   if(dest.pathname!==child.location.pathname&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey&&data){
+      const match=Object.entries(routes).find(([file])=>data.files[file]&&new URL(root+data.files[file],location.origin).pathname===dest.pathname)
+      if(match){event.preventDefault();view(match[1],dest.search+dest.hash);return}
+   }
+   // Open raw evidence separately rather than replacing the report with an image/JSON.
+   if(/\.(?:png|jpe?g|webp|gif|svg|json|csv|md|pdf)$/i.test(dest.pathname)){
+      a.target='_blank';a.rel='noopener'
+   }
+ }
+ function jumpToAnchor(){
+   if(!anchorPending||!child.location.hash)return
+   anchorPending=false
+   let id=child.location.hash.slice(1)
+   try{id=decodeURIComponent(id)}catch{}
+   const target=doc.getElementById(id)||doc.getElementsByName(id)[0]
+   if(!target)return
+   child.scrollTo(0,0)
+   const sticky=document.querySelector('.tabs')
+   const offset=sticky&&getComputedStyle(sticky).position==='sticky'?sticky.offsetHeight:0
+   window.scrollTo(0,Math.max(0,window.scrollY+frame.getBoundingClientRect().top+target.getBoundingClientRect().top-offset-12))
+ }
+ function size(){
+   queued=0
+   if(!doc||!frame.isConnected||!frame.clientWidth||!frame.getClientRects().length)return
+   // Use the body's natural size, not document.scrollHeight (which is at least
+   // the current viewport height and would prevent shrinking after a details closes).
+   try{
+     if(child.document!==doc)return
+     const body=doc.body,top=body.getBoundingClientRect().top+child.scrollY
+     const height=Math.ceil(Math.max(0,top)+Math.max(body.scrollHeight,body.getBoundingClientRect().height))+2
+     if(Math.abs(frame.clientHeight-height)>1)frame.style.height=height+'px'
+     standalone.href=child.location.href
+     jumpToAnchor()
+   }catch{cleanupChild()}
+
+ }
+ function schedule(){if(!queued)queued=requestAnimationFrame(size)}
+ function updatePane(){
+   if(!doc||!frame.isConnected||!frame.clientWidth)return
+   doc.documentElement.style.setProperty('--at-pane-height',Math.max(260,Math.min(800,window.innerHeight-280))+'px')
+   schedule()
+ }
+ function loaded(){
+   cleanupChild()
+   frame.style.height=''
+   try{
+     child=frame.contentWindow;doc=frame.contentDocument
+     if(!doc?.body||doc.contentType!=='text/html'||child.location.origin!==location.origin){child=doc=null;return}
+     const isGraph=/\/graph\.html$/i.test(child.location.pathname)
+     const isLogs=doc.body.classList.contains('logs-page')
+     const isClient=doc.body.classList.contains('client-page')
+     let style=doc.getElementById('autotest-embedded-screen')
+     if(!style){style=doc.createElement('style');style.id='autotest-embedded-screen';doc.head.append(style)}
+     // Screen-only: downloaded HTML and browser Print / PDF retain their original CSS.
+     style.textContent=`@media screen {
+       html {height:auto!important; min-height:0!important; margin:0!important;}
+       body {box-sizing:border-box!important; width:100%!important; max-width:none!important;
+         height:auto!important; min-height:0!important; margin:0!important; padding:clamp(10px,1.4vw,20px)!important;
+         display:flow-root; overflow-wrap:anywhere;}
+       body > main, .client-shell {width:100%!important; max-width:none!important; margin:0!important; min-width:0!important;}
+       img,svg,video {max-width:100%;}
+       pre,code,td,th {overflow-wrap:anywhere;}
+       pre {white-space:pre-wrap;}
+       table {max-width:100%;}
+       #inventory,#waterfall {max-height:none!important;overflow-x:auto;}
+       .pics {grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))!important;}
+       ${isGraph?'body {padding:0!important;} #tree,#detail {max-height:var(--at-pane-height,520px)!important;} @media(max-width:650px){#tree{max-height:220px!important;} #detail{max-height:none!important;}}':''}
+       ${isLogs?'body{padding:0!important;} main{height:auto!important;min-height:0!important;} #entries{max-height:var(--at-pane-height,520px)!important;}':''}
+       ${isClient?'.client-shell{padding:0!important;} .client-shell > a[href="/"]{display:none!important;}':''}
+     }`
+     observer=new ResizeObserver(schedule);observer.observe(doc.body)
+     frameObserver=new ResizeObserver(()=>{
+       if(lastWidth!==frame.clientWidth){lastWidth=frame.clientWidth;updatePane()}
+     });frameObserver.observe(frame)
+     child.addEventListener('hashchange',onHash)
+     doc.addEventListener('click',onLink)
+     anchorPending=!!child.location.hash
+     window.addEventListener('resize',updatePane);updatePane()
+   }catch{cleanupChild()} // Non-HTML/cross-origin navigation keeps the ordinary iframe fallback.
+ }
+ frame.addEventListener('load',loaded)
+ frame._fitReport=updatePane
+ frame._disposeReport=()=>{cleanupChild();frame.removeEventListener('load',loaded)}
+}
+function clearReportFrames(parent){
+ parent.querySelectorAll('iframe.report-frame').forEach(frame=>frame._disposeReport?.())
+ parent.replaceChildren()
+}
+function mountReportFrame(parent,url,title){
+ const host=add(parent,'div','','report-embed'),tools=add(host,'div','','frame-tools')
+ const standalone=link(tools,'Open standalone ↗',url);standalone.target='_blank';standalone.rel='noopener'
+ const frame=add(host,'iframe','','report-frame');frame.title=title
+ fitReportFrame(frame,standalone)
+ frame.src=url
+ return frame
+}
 function embed(name,suffix){
  const key=Object.keys(routes).find(k=>routes[k]===name)
  if(!key&&name!=='logs')return
  const panel=$(name)
  const url=name==='logs'?'/logs?embed=1&run='+data.id:data.files[key]?root+data.files[key]+suffix:null
  if(!url){if(name!=='apis')panel.textContent='Unavailable for this run.';return}
- let frame=panel.querySelector('iframe')
- if(!frame){frame=add(panel,'iframe');frame.title=key||'Run logs'}
- if(frame.getAttribute('src')!==url)frame.src=url
+ let frame=panel.querySelector('iframe.report-frame')
+ if(!frame)frame=mountReportFrame(panel,url,key||'Run logs')
+ else if(frame.getAttribute('src')!==url){frame.style.height='';frame.src=url}
+ frame._fitReport?.()
 }
 let examples=[]
 async function requests(){
  const id=data.id
- $('downloads').replaceChildren();$('examples').replaceChildren();$('readiness').textContent='Loading…';examples=[]
+ $('downloads').replaceChildren();clearReportFrames($('examples'));$('readiness').textContent='Loading…';examples=[]
  for(const label of ['Postman bundle','Postman collection','Postman environment'])if(data.files[label])link($('downloads'),label,root+data.files[label]).download=''
  try{
    const r=await fetch(root+'scout/postman/collection.json')
@@ -87,7 +204,7 @@ async function requests(){
  }catch{if(data.id===id)$('readiness').textContent='Collection unavailable. Capture a new run.'}
 }
 function showRequests(){
- const p=$('examples');p.replaceChildren()
+ const p=$('examples');clearReportFrames(p)
  let count=0,missing=0
  for(const entry of examples){
    const r=entry.request,write=!['GET','HEAD','OPTIONS'].includes(r.method)
@@ -103,9 +220,9 @@ function showRequests(){
    if(api){
     const edit=add(buttons,'button','Edit & test')
     edit.onclick=()=>{
-     let frame=details.querySelector('iframe')
-     if(!frame){frame=add(details,'iframe');frame.title='Request editor';frame.src='/client?run='+data.id+'&request='+api[0]}
-     frame.scrollIntoView({block:'center'})
+     let frame=details.querySelector('iframe.report-frame')
+     if(!frame)frame=mountReportFrame(details,'/client?run='+data.id+'&request='+api[0],'Request editor')
+     frame.scrollIntoView({block:'start'})
     }
    }
    const copy=add(buttons,'button','Copy tests')
@@ -239,7 +356,7 @@ function paint(){
  $('alert').classList.toggle('attention',!!data.issues.length)
  $('alert').textContent=data.issues.length?'Review required · '+data.issues.join(' · '):'No automated blockers detected · Review business coverage before sign-off'
  $('lookup').value=$('kind').value=''
- for(const id of ['overview','apis','files','analysis','execution','logs','graph'])$(id).replaceChildren()
+ for(const id of ['overview','apis','files','analysis','execution','logs','graph','examples'])clearReportFrames($(id))
  const k=add($('overview'),'div','','cards')
  const full=add($('overview'),'div','','links')
  if(data.files['Execution report'])link(full,'Full report · Print / PDF',root+'index.html')
