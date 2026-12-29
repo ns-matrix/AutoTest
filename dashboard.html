@@ -1,4 +1,5 @@
-<!doctype html><script defer src="/studio-ui.js"></script><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en"><head><script defer src="/studio-ui.js"></script><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
 <title>AutoTest • Developer report</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#17344a;font:15px/1.5 system-ui;overflow-wrap:anywhere}
@@ -27,12 +28,13 @@ iframe{display:block;width:100%;height:78vh;border:1px solid #d1dfe5;border-radi
 #examples article{margin-bottom:10px}#examples summary{cursor:pointer;font-weight:650}
 @media(max-width:720px){.tabs{position:static}.tabs button{padding:8px}}
 </style>
-<header><nav><strong>AutoTest <span>Studio</span></strong><a href="/">Test workspace</a><a href="/client">REST client</a><a href="/logs">Live logs</a><a href="/?tab=history">Reports & replay</a><a href="/?tab=model">LLM playground</a></nav></header>
+<link rel="stylesheet" href="/studio-ui.css">
+</head><body class="studio-page dashboard-page">
 <main><div class=row><h1 style="margin:0 auto 0 0">Developer report</h1><a href="/" class=new style="padding:9px 16px;border-radius:9px">+ New test</a></div>
-<div class=row><label for=run>Saved run</label><select id=run></select><button id=refresh>Refresh</button></div>
+<div class=row><label for=run>Saved run</label><select id=run></select><button id=refresh>Refresh runs</button></div>
 <div id=message role=status></div>
 <div id=content hidden><div id=target></div><div id=alert class=notice></div>
-<div class=tabs><button data-page=overview>Overview</button><button data-page=cases>Cases</button><button data-page=apis>API analytics</button><button data-page=images>Images</button><button data-page=postman>Postman &amp; retest</button><button data-page=analysis>Data comparison</button><button data-page=execution>Steps &amp; proof</button><button data-page=graph>DOM graph</button><button data-page=logs>Logs</button><button data-page=files>Evidence</button></div>
+<div class=tabs role="group" aria-label="Report views"><button data-page=overview>Overview</button><button data-page=cases>Cases</button><button data-page=apis>API analytics</button><button data-page=images>Images</button><button data-page=postman>Postman &amp; retest</button><button data-page=analysis>Data comparison</button><button data-page=execution>Steps &amp; proof</button><button data-page=graph>DOM graph</button><button data-page=logs>Logs</button><button data-page=files>Evidence</button></div>
 <section id=overview></section>
 <section id=cases hidden><div class=row><input id=search placeholder="Search title, selector or reason" aria-label="Search cases"><select id=state aria-label="Case outcome"><option value="">All outcomes</option><option>FAILED</option><option>INCONCLUSIVE</option><option>SKIPPED</option><option>OBSERVED</option><option>PASSED</option></select></div><div id=results></div></section>
 <section id=images hidden></section><section id=apis hidden></section><section id=postman hidden><article><h2>Request review</h2>
@@ -131,7 +133,7 @@ function images(){
  link(box,'Download image results',root+'images.json').download=''
  const filter=add(box,'select');filter.setAttribute('aria-label','Image result')
  for(const key of ['All','FAILED','UNVERIFIED','PASSED'])filter.add(new Option(key,key))
- const query=add(box,'input');query.placeholder='Search case, URL, format or error'
+ const query=add(box,'input');query.placeholder='Search case, URL, format or error';query.setAttribute('aria-label','Search image checks')
  const results=add(box,'div')
  function draw(){
   results.replaceChildren()
@@ -304,4 +306,5 @@ async function refresh(){
  }catch{$('message').textContent='History unavailable. Refresh to retry.'}
 }
 $('run').onchange=load;$('refresh').onclick=refresh;refresh()
-</script></html>
+</script>
+</body></html>

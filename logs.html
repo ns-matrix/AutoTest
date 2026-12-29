@@ -1,4 +1,5 @@
-<!doctype html><script defer src="/studio-ui.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en"><head><script defer src="/studio-ui.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AutoTest • Logs</title>
 <style>
 *{box-sizing:border-box}body{font:15px/1.5 system-ui;background:#f2f6f8;color:#193049;margin:0}main{max-width:1080px;margin:auto;padding:24px}
@@ -16,9 +17,11 @@ article{display:grid;grid-template-columns:190px 1fr;gap:10px;margin:4px 0;paddi
 pre{margin:0}h1{font-size:21px}#connection{float:right;color:#067266}small{white-space:pre-line}
 @media(max-width:640px){article{display:block}button,input,select{font-size:12px;padding:6px}}
 </style>
+<link rel="stylesheet" href="/studio-ui.css">
+</head><body class="studio-page logs-page">
 <main><header><strong id="connection">Connecting…</strong><a id="home" href="/">← Studio</a><h1>Live activity</h1><div id="counts"></div>
-<form onsubmit="return false"><select id="session"></select><input id="filter" placeholder="Search by case, action or text"><button type="button" id="pause">Pause</button></form>
-<nav><button class="active">Whole program</button><button>LLM input & output</button><button>Functions & Playwright</button><button>Replay</button><button>Errors</button></nav><small id="statusLine"></small></header>
+<form onsubmit="return false"><select id="session" aria-label="Log session"></select><input id="filter" aria-label="Search logs" placeholder="Search by case, action or text"><button type="button" id="pause" aria-pressed="false">Pause</button></form>
+<nav aria-label="Log categories"><button class="active" aria-pressed="true">Whole program</button><button>LLM input & output</button><button>Functions & Playwright</button><button>Replay</button><button>Errors</button></nav><small id="statusLine"></small></header>
 <div id="entries"></div></main>
 <script>
 let events=[],mode=0,version=0
@@ -78,9 +81,9 @@ async function loadEvents(){
  const data=await response.json()
  if(version===id&&!paused){events=data;draw()}
 }
-pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Resume':'Pause';if(!paused)loadEvents()}
-tabs.forEach((t,i)=>t.onclick=()=>{mode=i;tabs.forEach(b=>b.classList.toggle('active',b===t));draw()})
-run.onchange=()=>{paused=false;pause.textContent='Pause';loadEvents()};field.oninput=draw
+pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Resume':'Pause';pause.setAttribute('aria-pressed',String(paused));if(!paused)loadEvents()}
+tabs.forEach((t,i)=>{t.setAttribute('aria-pressed',String(i===mode));t.onclick=()=>{mode=i;tabs.forEach(b=>{b.classList.toggle('active',b===t);b.setAttribute('aria-pressed',String(b===t))});draw()}})
+run.onchange=()=>{paused=false;pause.textContent='Pause';pause.setAttribute('aria-pressed','false');loadEvents()};field.oninput=draw
 run.add(new Option('All live logs','studio'))
 fetch('/activity').then(r=>r.json()).then(list=>{
  for(const x of list)if(![...run.options].some(o=>o.value===x.id))run.add(new Option(x.title,x.id))
@@ -88,3 +91,4 @@ fetch('/activity').then(r=>r.json()).then(list=>{
  loadEvents()
 })
 </script>
+</body></html>

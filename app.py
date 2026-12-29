@@ -555,6 +555,11 @@ def studio_ui():
     from fastapi.responses import FileResponse
     return FileResponse(ROOT/'studio_ui.js',media_type='text/javascript')
 
+@app.get('/studio-ui.css')
+def studio_styles():
+    from fastapi.responses import FileResponse
+    return FileResponse(ROOT/'studio_ui.css',media_type='text/css')
+
 @app.get('/favicon.ico')
 def favicon():
     from fastapi.responses import Response

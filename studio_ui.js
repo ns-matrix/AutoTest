@@ -2,13 +2,16 @@
  if(window.top!==window.self)return
  const $=id=>document.getElementById(id)
  const bar=document.createElement('div')
- bar.style.cssText='position:sticky;top:0;z-index:900;background:#10263e;color:white;padding:12px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;font:600 14px system-ui;border-radius:12px'
- bar.innerHTML='<a href="/?tab=start">Start testing</a><a href="/dashboard">Reports</a><a href="/?tab=settings">Settings</a><span id="backendState" style="margin-left:auto">Backend · checking</span><span id="llmState" role="status"></span><button id="probeModel" style="padding:6px 12px;background:#216156;color:white;border:0;border-radius:7px;cursor:pointer">Check LLM</button>'
- bar.querySelectorAll('a').forEach(a=>a.style.cssText='color:white;text-decoration:none')
  bar.id='studioHealthBar'
- const printStyle=document.createElement('style')
- printStyle.textContent='@media print{#studioHealthBar{display:none!important}}'
- document.head.append(printStyle)
+ if(!document.querySelector('link[href="/studio-ui.css"]')){
+  const style=document.createElement('link');style.rel='stylesheet';style.href='/studio-ui.css';document.head.append(style)
+ }
+ bar.innerHTML='<a class="studio-brand" href="/"><span class="brand-mark" aria-hidden="true">✓</span>AutoTest</a><div class="studio-links" role="navigation" aria-label="Studio navigation"><a href="/?tab=start">Start testing</a><a href="/dashboard">Reports</a><a href="/client">REST client</a><a href="/logs">Logs</a><a href="/?tab=settings">Settings</a></div><div class="studio-status"><span id="backendState" class="status-chip" role="status">Backend · checking</span><span id="llmState" class="status-chip" role="status"></span><button id="probeModel" type="button">Check LLM</button></div>'
+ const path=location.pathname, currentTab=new URLSearchParams(location.search).get('tab')
+ for(const a of bar.querySelectorAll('.studio-links a')){
+  const url=new URL(a.href),tab=url.searchParams.get('tab')
+  if(url.pathname===path&&((path!=='/')||(tab===currentTab)))a.setAttribute('aria-current','page')
+ }
  document.body.prepend(bar)
  async function ping(){
   try{

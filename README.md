@@ -23,12 +23,43 @@ Browser dashboard → FastAPI → Playwright → Authorized target
 
 Run `RUN_WINDOWS.cmd`, then open http://127.0.0.1:3030. Install browser binaries with `python -m playwright install chromium` in the virtual environment if needed. Install pytest separately and run `python -m pytest -q` for unit checks.
 
+## Frontend design system
+
+The Studio, developer report, REST client and live logs share a local stylesheet
+(`studio_ui.css`) served by FastAPI. The node explorer keeps an inline theme so
+saved HTML and the sandboxed explorer work without a server or internet access.
+
+- Primary actions use `class="primary"`; secondary buttons are the default,
+  low-priority actions use `class="ghost"`, and stop/clear actions can use `class="danger"`.
+- Controls have consistent spacing, visible keyboard focus, hover and pressed states,
+  disabled styles, and reduced-motion support.
+- The cross-page navigation includes real backend and model-connection status.
+  The workspace exposes Test assistant, Test workspace, LLM playground, Live activity,
+  Reports & replay and Settings directly.
+- No Tailwind CDN, npm build, external fonts, or new runtime dependencies are needed.
+  Test execution, authorization, local storage, API contracts and replay logic are unchanged.
+
+For the UI regression check on Windows (with the normal project environment active):
+
+```bat
+set AUTOTEST_BROWSER=C:\Program Files\Google\Chrome\Application\chrome.exe
+python -m unittest test_ui_refresh -v
+```
+
+Set `AUTOTEST_BROWSER` to your installed Chromium/Chrome executable. The smoke test
+uses local deterministic responses and checks desktop/tablet/mobile widths (1440,
+768, 320 px), navigation, reduced motion, focus, request results and report filters;
+it does not send requests to real target websites. Without that variable, only the
+static tests run. The existing integration tests remain available separately.
+
 ## Components
 
 | File | Purpose |
 |---|---|
 | app.py | API and application entry point |
-| index.html | Dashboard |
+| index.html | Test workspace and guided assistant |
+| studio_ui.css | Responsive local design system |
+| studio_ui.js | Shared navigation, connection status, and guided testing |
 | manual.py | Manual recording |
 | evidence.py | Evidence capture |
 | dependency.py | Component dependency analysis |
