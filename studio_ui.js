@@ -6,20 +6,24 @@
  if(!document.querySelector('link[href="/studio-ui.css"]')){
   const style=document.createElement('link');style.rel='stylesheet';style.href='/studio-ui.css';document.head.append(style)
  }
- bar.innerHTML='<a class="studio-brand" href="/"><span class="brand-mark" aria-hidden="true">✓</span>AutoTest</a><div class="studio-links" role="navigation" aria-label="Studio navigation"><a href="/?tab=start">Start testing</a><a href="/dashboard">Reports</a><a href="/client">REST client</a><a href="/logs">Logs</a><a href="/?tab=settings">Settings</a></div><div class="studio-status"><span id="backendState" class="status-chip" role="status">Backend · checking</span><span id="llmState" class="status-chip" role="status"></span><button id="probeModel" type="button">Check LLM</button></div>'
+ bar.innerHTML='<a class="studio-brand" href="/"><span class="brand-mark" aria-hidden="true">✓</span>AutoTest</a><div class="studio-links" role="navigation" aria-label="Studio navigation"><a href="/?tab=start">Start testing</a><a href="/dashboard">Reports</a><a href="/client">REST client</a><a href="/logs">Logs</a><a href="/?tab=settings">Settings</a></div><div class="studio-status"><span id="backendState" class="status-chip" role="status">Backend · checking</span><span id="llmState" class="status-chip" role="status"></span></div>'
  const path=location.pathname, currentTab=new URLSearchParams(location.search).get('tab')
  for(const a of bar.querySelectorAll('.studio-links a')){
   const url=new URL(a.href),tab=url.searchParams.get('tab')
   if(url.pathname===path&&((path!=='/')||(tab===currentTab)))a.setAttribute('aria-current','page')
  }
  document.body.prepend(bar)
+ let backendRunning=0
  async function ping(){
   try{
    const r=await fetch('/health',{cache:'no-store',signal:AbortSignal.timeout(4000)})
-   if(!r.ok||(await r.json()).backend!=='online')throw Error()
+   if(!r.ok)throw Error()
+   const health=await r.json();if(health.backend!=='online')throw Error()
+   backendRunning=Number(health.running)||0
    $('backendState').textContent='Backend · online'
    $('backendState').style.color='#87efcf'
   }catch{
+   backendRunning=0
    $('backendState').textContent='Backend · unreachable'
    $('backendState').style.color='#ffb8ac'
   }
@@ -28,11 +32,41 @@
  const read=()=>JSON.parse(localStorage.getItem('studioModel')||'{"base_url":"http://127.0.0.1:31415/v1","model":"auto"}')
  const key=c=>sessionStorage.getItem('studioKey:'+c.base_url)||''
  const config=()=>{const c=read();return {...c,api_key:key(c)}}
- const show=()=>{
-  const c=read(),h=JSON.parse(sessionStorage.getItem('studioHealth')||'null')
-  const fresh=h&&h.url===c.base_url&&h.name===c.model&&Date.now()-h.at<300000
-  $('llmState').textContent='LLM · '+c.model+' · '+(!c.base_url?'Disabled':fresh?h.text:'Unchecked')
-  $('llmState').style.color=fresh?(h.ok?'#87efcf':'#ffb8ac'):'#f1dfaf'
+ // Avoid spending model tokens repeatedly when navigating between Studio pages.
+ const healthPeriod=60000
+ let probeSerial=0,probeController=null
+ const cached=()=>{try{return JSON.parse(sessionStorage.getItem('studioHealth')||'null')}catch{return null}}
+ const same=(h,c)=>h&&h.state&&h.label&&h.url===c.base_url&&h.name===c.model
+ function modelState(c,state,label,ms){
+  const chip=$('llmState')
+  chip.textContent='LLM · '+c.model+' · '+label+(Number.isFinite(ms)?' · '+ms+' ms':'')
+  chip.style.color=state==='connected'?'#87efcf':state==='offline'||state==='error'?'#ffb8ac':'#f1dfaf'
+  chip.dataset.state=state
+ }
+ async function check(force=false){
+  const c=config(),h=cached()
+  if(force&&probeController){probeController.abort();probeController=null;probeSerial++}
+  if(!c.base_url){modelState(c,'disabled','Disabled');return}
+  if(!force&&same(h,c)&&Date.now()-h.at<healthPeriod){
+   modelState(c,h.state,h.label,h.ms);return
+  }
+  if(probeController||document.hidden)return
+  if(backendRunning>0){modelState(c,same(h,c)?h.state:'checking',same(h,c)?h.label+' (last check; testing)':'Testing · check queued',same(h,c)?h.ms:null);return}
+  const serial=++probeSerial,controller=new AbortController()
+  probeController=controller
+  modelState(c,'checking','Checking…')
+  const timer=setTimeout(()=>controller.abort(),17000)
+  let value
+  try{
+   const r=await fetch('/model-health',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify(c),signal:controller.signal})
+   if(!r.ok)throw Error('Health endpoint HTTP '+r.status)
+   value=await r.json()
+   if(!value.state||!value.label)throw Error('Invalid health response')
+  }catch{value={state:'offline',label:'Unavailable'}}
+  finally{clearTimeout(timer);if(probeController===controller)probeController=null}
+  if(serial!==probeSerial||c.base_url!==read().base_url||c.model!==read().model)return
+  sessionStorage.setItem('studioHealth',JSON.stringify({...value,url:c.base_url,name:c.model,at:Date.now()}))
+  modelState(c,value.state,value.label,value.ms)
  }
  async function ask(c,messages,timeout=45000){
   const r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...c,messages}),signal:AbortSignal.timeout(timeout)})
@@ -40,19 +74,9 @@
   if(!r.ok||!j.reply?.trim())throw Error(typeof j.detail==='string'?j.detail:'Empty or invalid response')
   return j.reply
  }
- async function check(){
-  const c=config()
-  if(!c.base_url)return show()
-  $('probeModel').disabled=true
-  $('llmState').textContent='Checking…'
-  const start=performance.now(),h={url:c.base_url,name:c.model}
-  try{await ask(c,[{role:'user',content:'Reply OK.'}],15000);h.ok=true;h.text='Connected · '+Math.round(performance.now()-start)+' ms'}
-  catch(e){h.text='Failed · '+e.message}
-  h.at=Date.now();sessionStorage.setItem('studioHealth',JSON.stringify(h));show();$('probeModel').disabled=false
- }
- $('probeModel').onclick=check
- show();setInterval(()=>{if(!$('probeModel').disabled)show()},15000)
- window.addEventListener('storage',show)
+ check();setInterval(()=>check(),15000)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
+ window.addEventListener('storage',e=>{if(e.key==='studioModel'){sessionStorage.removeItem('studioHealth');check(true)}})
  if(!$('studioSetup'))return
  function load(){
   const c=config()
@@ -72,8 +96,8 @@
   sessionStorage.removeItem('studioKey:'+read().base_url)
   localStorage.setItem('studioModel',JSON.stringify({base_url,model}))
   if(base_url)sessionStorage.setItem('studioKey:'+base_url,$('secretSetting').value)
-  sessionStorage.removeItem('studioHealth');load();show()
-  $('saveNote').textContent='Saved on this browser. Use Check LLM to verify.'
+  sessionStorage.removeItem('studioHealth');load();check(true)
+  $('saveNote').textContent='Saved on this browser. Connection is being checked automatically.'
  }
  const tab=new URLSearchParams(location.search).get('tab')
  if(tab==='settings'||tab==='start')view(tab==='settings'?5:4)

@@ -38,7 +38,7 @@ saved HTML and the sandboxed explorer work without a server or internet access.
   Reports & replay and Settings directly.
 - The workspace and developer report use the full browser width. Saved report documents expand inline with the page rather than using a fixed-height nested scrollbar. Open standalone for a separate window; print styling is unchanged. Graph/log panes keep their own bounded scrolling when useful.
 - No Tailwind CDN, npm build, external fonts, or new runtime dependencies are needed.
-  Test execution, authorization, local storage, API contracts and replay logic are unchanged.
+  Saved reports remain compatible; test execution still requires authorization for recorded interactions.
 
 For the UI regression check on Windows (with the normal project environment active):
 
@@ -52,6 +52,20 @@ uses local deterministic responses and checks desktop/tablet/mobile widths (1440
 768, 320 px), navigation, reduced motion, focus, request results and report filters;
 it also checks long saved reports, expandable evidence, anchor navigation and mobile width. It does not send requests to real target websites. Without that variable, only the
 static tests run. The existing integration tests remain available separately.
+
+## Automatic model status, terminals, retest and history analytics
+
+- The toolbar checks the configured OpenAI-compatible model with a small completion automatically when opened and after settings are saved. While the tab is visible and no test is running, it refreshes the cached result after about one minute. Disabled, connected, timeout, authentication and rate-limit states are distinct. The health probe uses up to 32 output tokens; use a local endpoint if you want to avoid external usage. Probe prompts and replies are not added to the logs.
+- Open **Logs** for the upper combined terminal and lower independent LLM and Playwright consoles. Split, LLM, Playwright, Replay and Errors switch the lower pane; the global stream remains visible. Session selection, pause, search, and follow-newest work across all panes.
+- In **Reports & replay**, select a run or failed case, review the exact saved ordered steps, supply any redacted text/URL values and authorize interactions. Retest creates a new run, retains its baseline and reports fixed, regressed and missing cases. Earlier actions are repeated to restore state. Older manual-only recordings still require reviewed steps, not automatic blind replay.
+- **Developer report → History analytics** supports comparing 2–8 saved runs of the same recorded URL against a chosen baseline. View pass rates, API/image errors where recorded, elapsed time, case changes and sampled data differences; export CSV/JSON or print. Matching uses recorded action/selector/assertion/occurrence, not a claim that redacted inputs were identical.
+- **Analyse with AI** is optional and sends aggregate counts and matched case IDs/verdict changes to the configured model, not raw screenshots, selectors, URLs, credentials, reasons or logs. Deterministic comparison remains available without AI. AI commentary is not a new verdict.
+
+Run deterministic tests without a browser:
+
+```bat
+python -m unittest test_history_upgrade test_ui_refresh -v
+```
 
 ## Components
 

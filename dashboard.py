@@ -65,4 +65,7 @@ def overview(directory):
     if missing:reasons.append('Missing artifacts')
     return dict(id=directory.name,started=run.get('started'),url=run.get('url'),status=run.get('status'),
                 duration=run.get('duration_ms'),stats=stats,files=files,missing=missing,issues=reasons,
-                media=media,graph=run.get("graph_summary",{}),cases=cases,coverage=totals,health=states,score=score,navigation=run.get('navigation') or {})
+                baseline=run.get('baseline'),root=run.get('root_id'),targets=run.get('targets',[]),
+                replay_scope=run.get('replay_scope'),replay_steps=run.get('replay_steps'),
+                comparison=[{k:x.get(k) for k in ('id','previous','current','previous_reason','current_reason','changed')} for x in run.get('comparison',[])],
+                regression_summary=run.get('regression_summary'),regression_ai_note=run.get('regression_ai_note'),media=media,graph=run.get("graph_summary",{}),cases=cases,coverage=totals,health=states,score=score,navigation=run.get('navigation') or {})

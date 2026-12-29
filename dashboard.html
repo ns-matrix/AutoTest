@@ -34,17 +34,17 @@ iframe{display:block;width:100%;max-width:100%;border:0;background:transparent}
 <div class=row><label for=run>Saved run</label><select id=run></select><button id=refresh>Refresh runs</button></div>
 <div id=message role=status></div>
 <div id=content hidden><div id=target></div><div id=alert class=notice></div>
-<div class=tabs role="group" aria-label="Report views"><button data-page=overview>Overview</button><button data-page=cases>Cases</button><button data-page=apis>API analytics</button><button data-page=images>Images</button><button data-page=postman>Postman &amp; retest</button><button data-page=analysis>Data comparison</button><button data-page=execution>Steps &amp; proof</button><button data-page=graph>DOM graph</button><button data-page=logs>Logs</button><button data-page=files>Evidence</button></div>
+<div class=tabs role="group" aria-label="Report views"><button data-page=overview>Overview</button><button data-page=cases>Cases</button><button data-page=apis>API analytics</button><button data-page=images>Images</button><button data-page=postman>Postman &amp; retest</button><button data-page=analysis>Data comparison</button><button data-page=historyAnalytics>History analytics</button><button data-page=execution>Steps &amp; proof</button><button data-page=graph>DOM graph</button><button data-page=logs>Logs</button><button data-page=files>Evidence</button></div>
 <section id=overview></section>
 <section id=cases hidden><div class=row><input id=search placeholder="Search title, selector or reason" aria-label="Search cases"><select id=state aria-label="Case outcome"><option value="">All outcomes</option><option>FAILED</option><option>INCONCLUSIVE</option><option>SKIPPED</option><option>OBSERVED</option><option>PASSED</option></select></div><div id=results></div></section>
 <section id=images hidden></section><section id=apis hidden></section><section id=postman hidden><article><h2>Request review</h2>
 <p>Download the bundle, extract it and import both files in Postman. Select the environment. Supply the listed variables locally and check the URL, headers and body before sending. Writes may modify data.</p>
 <div id=downloads class=links></div><div class=row><input id=lookup placeholder="Find case, endpoint or method" aria-label="Find request"><select id=kind aria-label="Review filter"><option value="">All requests</option><option value="missing">Needs input</option><option value="write">Write methods</option></select></div><p id=readiness role=status></p></article><div id=examples></div></section>
-<section id=analysis hidden></section><section id=execution hidden></section><section id=graph hidden></section><section id=logs hidden></section>
+<section id=analysis hidden></section><section id=historyAnalytics hidden></section><section id=execution hidden></section><section id=graph hidden></section><section id=logs hidden></section>
 <section id=files hidden></section></div></main>
 <script>
 const $=id=>document.getElementById(id),tabs=[...document.querySelectorAll('[data-page]')]
-let data,root,version=0,page='overview'
+let data,root,version=0,page='overview',savedRuns=[]
 function add(parent,tag,text='',cls=''){const node=document.createElement(tag);node.textContent=text;node.className=cls;parent.append(node);return node}
 function link(p,label,url){const a=add(p,'a',label);a.href=url;return a}
 function countLabel(n,noun){return (n??'—')+' '+noun+(n===1?'':'s')}
@@ -238,6 +238,7 @@ function view(name,suffix=""){
  if(name==='cases')cases()
  if(name==='images')images()
  if(name==='postman')requests()
+ if(name==='historyAnalytics')historyAnalytics()
  embed(name,suffix)
 }
 tabs.forEach(t=>t.onclick=()=>view(t.dataset.page))
@@ -349,6 +350,151 @@ function cases(){
  c.evidence.forEach(img=>link(links,img,root+img))
  }}
 $('search').oninput=cases;$('state').onchange=cases
+function retestSummary(parent){
+ const block=add(parent,'article','','retest-summary')
+ add(block,'h2','Retest vs. saved baseline')
+ const baseline=link(block,'Baseline '+data.baseline,'/dashboard?run='+data.baseline);baseline.target='_blank';baseline.rel='noopener'
+ const rows=data.comparison||[],targets=new Set(data.targets||[]),selected=targets.size?rows.filter(x=>targets.has(x.id)):rows
+ const fixes=selected.filter(x=>x.previous==='FAILED'&&x.current==='PASSED').length
+ const regressions=selected.filter(x=>x.previous==='PASSED'&&x.current==='FAILED').length
+ const missing=selected.filter(x=>x.current==='NOT RUN').length
+ const cards=add(block,'div','','cards')
+ card(cards,'Fixed cases',fixes,'Fail → pass');card(cards,'Regressions',regressions,'Pass → fail')
+ card(cards,'Not run',missing,'Missing result, not a pass');card(cards,'Compared cases',selected.length,targets.size?'Selected targets only':'Recorded plan')
+ if(data.regression_summary)add(block,'p',data.regression_summary)
+ if(data.regression_ai_note)add(block,'p','AI interpretation: '+data.regression_ai_note,'muted')
+ if(targets.size)add(block,'p','Includes '+targets.size+' requested target cases; earlier steps restored state. Setup results remain in the full report.','muted')
+ const changes=selected.filter(x=>x.changed||x.previous!==x.current)
+ if(changes.length){const details=add(block,'details');add(details,'summary',changes.length+' changed case results')
+  for(const x of changes){const row=add(details,'div','','metric');add(row,'span',x.id+' · '+x.previous+' → '+x.current);add(row,'strong',x.current_reason||'No outcome recorded',x.current==='FAILED'?'issue':'')}
+ }else add(block,'p','No recorded verdict or evidence change in this scope.','muted')
+ openSection(block,'Compare this retest with more runs','historyAnalytics')
+}
+const fmt=(v,suffix='')=>v==null?'—':String(v)+suffix
+function historyAnalytics(){
+ const box=$('historyAnalytics')
+ if(box.childElementCount)return
+ const eligible=savedRuns.filter(r=>r.url===data.url)
+ const controls=add(box,'article','','history-controls')
+ add(controls,'h2','Past-test analytics')
+ add(controls,'p','Compare saved runs of the same website. Select 2–8 runs, choose a baseline, then compare. No website actions will be repeated.')
+ const choices=add(controls,'div','','history-choices'),selected=new Set([data.id,...eligible.filter(r=>r.id!==data.id).slice(0,2).map(r=>r.id)])
+ const fields=[]
+ for(const r of eligible){
+   const label=add(choices,'label','','history-choice'),pick=add(label,'input')
+   pick.type='checkbox';pick.value=r.id;pick.checked=selected.has(r.id);fields.push(pick)
+   const text=add(label,'span');add(text,'strong',r.id+' · '+r.status);add(text,'small',r.started||'Date unavailable')
+ }
+ const row=add(controls,'div','','row'),label=add(row,'label','Baseline run');label.htmlFor='historyBaseline'
+ const base=add(row,'select');base.id='historyBaseline'
+ const compare=add(row,'button','Compare selected runs','primary'),ai=add(row,'button','Analyse with AI')
+ const note=add(controls,'p','', 'muted');note.setAttribute('role','status')
+ add(controls,'small','AI analysis sends summarized counts, case IDs and verdict changes only to your configured model. Raw screenshots, URLs, selectors, input values and logs are excluded.')
+ const out=add(box,'div','','history-report')
+ const chosen=()=>fields.filter(f=>f.checked).map(f=>f.value)
+ function sync(){
+  const ids=chosen(),old=base.value;base.replaceChildren()
+  for(const r of eligible.filter(r=>ids.includes(r.id)).slice().reverse())base.add(new Option(r.id+' · '+(r.started||''),r.id))
+  if(ids.includes(old))base.value=old
+  const invalid=ids.length<2||ids.length>8
+  compare.disabled=ai.disabled=invalid
+  note.textContent=eligible.length<2?'Run another test or retest this website to compare history.':ids.length+' of '+eligible.length+' runs selected'+(invalid?' · Select 2–8.':'')
+ }
+ fields.forEach(x=>x.onchange=sync);sync()
+ async function request(useAI){
+   const ids=chosen()
+   let cfg={}
+   if(useAI){
+    try{const model=JSON.parse(localStorage.getItem('studioModel')||'{"base_url":"http://127.0.0.1:31415/v1","model":"auto"}');cfg={...model,api_key:sessionStorage.getItem('studioKey:'+model.base_url)||''}}
+    catch{note.textContent='Model settings are invalid. Open Settings.';return}
+    if(!cfg.base_url){note.textContent='Enable a model in Settings to request AI analysis.';return}
+   }
+   compare.disabled=ai.disabled=base.disabled=true;fields.forEach(f=>f.disabled=true)
+   note.textContent=useAI?'Comparing saved evidence and requesting AI analysis…':'Comparing saved evidence…'
+   try{
+    const r=await fetch('/history/compare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({run_ids:ids,baseline:base.value,ai:useAI,...cfg})})
+    const result=await r.json()
+    if(!r.ok)throw Error(typeof result.detail==='string'?result.detail:'Comparison unavailable')
+    if(!out.isConnected)return
+    showHistoryReport(out,result)
+    note.textContent='Comparison ready · '+result.runs.length+' saved runs'
+   }catch(e){note.textContent=e.message}
+   finally{base.disabled=false;fields.forEach(f=>f.disabled=false);const invalid=chosen().length<2||chosen().length>8;compare.disabled=ai.disabled=invalid}
+ }
+ compare.onclick=()=>request(false);ai.onclick=()=>request(true)
+}
+function fileDownload(text,name,mime){
+ const url=URL.createObjectURL(new Blob([text],{type:mime})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+function csvCell(value){if(typeof value==='number'&&Number.isFinite(value))return String(value);let text=String(value??'');if(/^[\s]*[=+@-]/.test(text))text="'"+text;return '"'+text.replaceAll('"','""')+'"'}
+function historyCSV(result){
+ const rows=[['Baseline','Run','Old case','New case','Action','Selector','Previous','Current','Change','Data state','Duration delta (ms)','Old reason','New reason']]
+ for(const pair of result.comparisons)for(const x of pair.rows)rows.push([result.baseline,pair.run_id,x.previous_id,x.current_id,x.action,x.selector,x.previous,x.current,x.kind,x.evidence.state,x.duration_delta_ms,x.previous_reason,x.current_reason])
+ return '\ufeff'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')
+}
+function showHistoryReport(out,result){
+ out.replaceChildren()
+ const title=add(out,'article','','history-result-head')
+ add(title,'h2','Historical QA comparison');add(title,'p',result.url+' · Baseline '+result.baseline)
+ const tools=add(title,'div','','links')
+ add(tools,'button','Export comparison CSV').onclick=()=>fileDownload(historyCSV(result),'autotest-history-'+result.baseline+'.csv','text/csv;charset=utf-8')
+ add(tools,'button','Export full JSON').onclick=()=>fileDownload(JSON.stringify(result,null,2),'autotest-history-'+result.baseline+'.json','application/json')
+ add(tools,'button','Print / PDF').onclick=()=>window.print()
+ const totals=result.comparisons.reduce((a,p)=>{for(const k of ['regression','fixed','not_run','evidence_changed'])a[k]=(a[k]||0)+p.counts[k];return a},{})
+ const cards=add(out,'div','','cards')
+ card(cards,'Regressions',totals.regression,'Matched pass → fail')
+ card(cards,'Fixes',totals.fixed,'Matched fail → pass')
+ card(cards,'Not run',totals.not_run,'Baseline cases not matched')
+ card(cards,'Data changes',totals.evidence_changed,'Comparable captured samples')
+ add(out,'p','Counts above sum each comparison against the selected baseline; repeated cases across runs are counted per comparison.','muted')
+ const trend=add(out,'article');add(trend,'h2','Run trend')
+ const tableWrap=add(trend,'div','','history-table-wrap'),table=add(tableWrap,'table','','history-table'),head=add(table,'thead'),header=add(head,'tr')
+ for(const x of ['Run / date','Status','Total','Passed','Failed','Undecided','Pass rate','Duration','Page load','API errors','Image errors'])add(header,'th',x)
+ const body=add(table,'tbody')
+ for(const r of result.runs){
+   const tr=add(body,'tr');if(r.id===result.baseline)tr.className='history-baseline'
+   const first=add(tr,'td');link(first,r.id+(r.id===result.baseline?' · baseline':''),'/dashboard?run='+r.id)
+   add(first,'small',r.started||'—')
+   for(const x of [r.status,r.total,r.PASSED,r.FAILED,r.undecided])add(tr,'td',fmt(x))
+   const rate=add(tr,'td');add(rate,'strong',fmt(r.pass_pct,'%'))
+   if(r.pass_pct!=null){const track=add(rate,'div','','history-rate');const fill=add(track,'div');fill.style.width=Math.max(0,Math.min(100,r.pass_pct))+'%'}
+   for(const x of [fmt(r.duration_ms,' ms'),fmt(r.load_ms,' ms'),fmt(r.api_errors),fmt(r.image_errors)])add(tr,'td',x)
+ }
+ if(result.ai_status!=='not_requested'){
+  const model=add(out,'article','','history-ai')
+  add(model,'h2','AI analysis')
+  if(result.ai_status==='completed'){
+   add(model,'p',result.ai_summary)
+   const list=add(model,'ul');for(const item of result.ai_highlights||[])add(list,'li',item)
+   add(model,'small','Model-generated interpretation. Recorded verdicts and comparison counts above are authoritative.')
+  }else add(model,'p','AI analysis unavailable. All measured comparisons remain available.')
+ }
+ const names={regression:'Regression',fixed:'Fixed',verdict_changed:'Verdict changed',added:'New case',not_run:'Not run / unmatched',data_changed:'Data changed',reason_only:'Reason changed',unchanged:'Unchanged'}
+ for(const pair of result.comparisons){
+   const panel=add(out,'article','','history-pair')
+   add(panel,'h2','Baseline → '+pair.run_id)
+   link(panel,'Open compared report','/dashboard?run='+pair.run_id)
+   const c=pair.counts,d=pair.delta
+   add(panel,'p',c.matched+' matched · '+c.added+' new · '+c.not_run+' not matched · '+c.regression+' regressions · '+c.fixed+' fixes')
+   add(panel,'p','Pass rate Δ '+fmt(d.pass_pct,' pp')+' · Run time Δ '+fmt(d.duration_ms,' ms')+' · API errors Δ '+fmt(d.api_errors)+' · Image errors Δ '+fmt(d.image_errors),'muted')
+   const list=add(panel,'div'),changed=pair.rows.filter(r=>r.kind!=='unchanged')
+   if(!changed.length)add(list,'p','No recorded changes in matched cases.','muted')
+   else {
+    let shown=0
+    const more=add(panel,'button','Show more changes')
+    const draw=()=>{for(const x of changed.slice(shown,shown+80)){
+      const item=add(list,'div','','history-change '+x.kind)
+      const row=add(item,'div','','row');add(row,'strong',names[x.kind]||x.kind);add(row,'span',(x.previous_id||'—')+' → '+(x.current_id||'—')+' · '+x.previous+' → '+x.current)
+      add(item,'code',x.action+' '+x.selector)
+      if(x.reason_changed||x.previous!==x.current){add(item,'p','Before: '+(x.previous_reason||'—'));add(item,'p','After: '+(x.current_reason||'—'))}
+      if(x.evidence.state==='Changed')add(item,'p','Captured records: '+fmt(x.evidence.old_count)+' → '+fmt(x.evidence.new_count)+' · '+x.evidence.added+' added / '+x.evidence.removed+' removed samples'+(x.evidence.limited?' · Sample limited':''))
+      if(x.duration_delta_ms!=null)add(item,'small','Case time Δ '+x.duration_delta_ms+' ms')
+    }shown+=80;more.hidden=shown>=changed.length}
+    more.onclick=draw;draw()
+   }
+ }
+ const method=add(out,'article');add(method,'h2','Comparison notes');const notes=add(method,'ul');for(const text of result.notes)add(notes,'li',text)
+}
 function paint(){
  const s=data.stats,c=data.coverage,n=s.PASSED+s.FAILED
  root='/reports/'+data.id+'/'
@@ -356,10 +502,13 @@ function paint(){
  $('alert').classList.toggle('attention',!!data.issues.length)
  $('alert').textContent=data.issues.length?'Review required · '+data.issues.join(' · '):'No automated blockers detected · Review business coverage before sign-off'
  $('lookup').value=$('kind').value=''
- for(const id of ['overview','apis','files','analysis','execution','logs','graph','examples'])clearReportFrames($(id))
+ for(const id of ['overview','apis','files','analysis','execution','logs','graph','examples','historyAnalytics'])clearReportFrames($(id))
  const k=add($('overview'),'div','','cards')
  const full=add($('overview'),'div','','links')
  if(data.files['Execution report'])link(full,'Full report · Print / PDF',root+'index.html')
+ if(data.files['Replay plan']){link(full,'▶ Retest this run','/?run='+data.id);if(s.FAILED)link(full,'Retest failed cases','/?run='+data.id+'&scope=failed')}
+ openSection(full,'Compare past tests','historyAnalytics')
+ if(data.baseline)retestSummary($('overview'))
  const checks=data.media||[]
  openSection(full,checks.filter(x=>x.result==='FAILED').length+' failed image checks / '+checks.length+' checks','images')
  add($('overview'),'p',s.PASSED+' of '+s.total+' total cases passed · '+(s.total-n)+' undecided · '+(data.graph?.controls??'—')+' controls detected · '+(data.graph?.attempted??'—')+' attempted')
@@ -414,6 +563,7 @@ async function refresh(){
  if(tabs.some(t=>t.dataset.page===args.get('view')))page=args.get('view')
  try{const res=await fetch('/history',{cache:'no-store'});if(!res.ok)throw Error()
  const list=(await res.json()).filter(x=>/^[a-f0-9]{12}$/.test(x.id)).sort((a,b)=>Date.parse(b.started)-Date.parse(a.started))
+ savedRuns=list
  $('run').replaceChildren()
  for(const x of list)$('run').add(new Option(x.started+' · '+x.url+' · '+x.id,x.id))
  if(!list.length){$('content').hidden=true;$('message').textContent='No saved runs. Choose New test to start.';return}

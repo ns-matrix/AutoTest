@@ -62,7 +62,7 @@ async def chat(cfg,messages,limit=1200):
   if vision and run is not None and isinstance(e,httpx.HTTPStatusError) and e.response.status_code==429:
    run['vision_limited']=True
    log('Vision','HTTP 429 rate limit. Remaining vision requests paused for this run.')
-  log('Error',type(e).__name__+(' HTTP '+str(e.response.status_code) if isinstance(e,httpx.HTTPStatusError) else ''));raise
+  log('LLM error',type(e).__name__+(' HTTP '+str(e.response.status_code) if isinstance(e,httpx.HTTPStatusError) else ''));raise
 
 def compare(old,new):
  def keys(cases):

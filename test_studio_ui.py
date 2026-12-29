@@ -62,7 +62,6 @@ def test_connection_plan_evidence():
             p.fill('#secretSetting','local-fixture')
             p.click('#saveSetting')
             assert 'local-fixture' not in p.evaluate('JSON.stringify(localStorage)')
-            p.click('#probeModel')
             expect(p.locator('#llmState')).to_contain_text('Connected')
             for path in ['/dashboard','/logs','/client','/?tab=start']:
                 p.goto(base+path)

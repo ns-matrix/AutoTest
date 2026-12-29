@@ -43,7 +43,7 @@ label{font-weight:550}input,select,textarea{background:#fbfcfe;max-width:100%}in
 <label>OpenAI-compatible base URL<input id="endpointSetting"></label><p>Include /v1 when required. Leave blank to disable the model.</p>
 <label>Model name<input id="nameSetting"></label><label>API key · this tab only<input type="password" autocomplete="off" id="secretSetting"></label>
 <button class="primary" id="saveSetting">Save settings</button><p role="status" id="saveNote"></p>
-<p>Check LLM sends a small chat request to the saved endpoint. Status expires after five minutes. Use a trusted local endpoint for offline testing.</p></section><section id="workspace"><h2>Configure your test</h2><label>Website URL<input id=u placeholder="https://example.com"></label><div class="panel"><h3>Discover connections</h3><p>Scan the rendered page, choose a control, and leave Output B empty to watch for changes. Clicks and typing require authorization.</p>
+<p>LLM connection checks automatically send a small completion request when the app opens, settings change, or the cached status is older than one minute. Use a trusted local endpoint for offline testing.</p></section><section id="workspace"><h2>Configure your test</h2><label>Website URL<input id=u placeholder="https://example.com"></label><div class="panel"><h3>Discover connections</h3><p>Scan the rendered page, choose a control, and leave Output B empty to watch for changes. Clicks and typing require authorization.</p>
 <button onclick="u.value='https://www.nseindia.in/';mode('selector');discover()">Inspect NSE homepage</button>
 <button onclick="downloadMap()">Export node map</button></div>
 <details><summary>API testing &amp; Postman export</summary>
@@ -70,8 +70,58 @@ label{font-weight:550}input,select,textarea{background:#fbfcfe;max-width:100%}in
 <label>Display format<input id="fmt" value="%H:%M:%S"></label>
 <label>Allowed drift (seconds)<input type="number" min="0" id="tol" value="60"></label>
 <label>UTC offset in minutes (blank uses system, IST is 330)<input type="number" id="zone"></label></details><label>Input / key<input id="val" placeholder="Reliance or Enter"></label><label>Expected output selector<input id="exp" placeholder="#results"></label><label>Expected text<input id="txt"></label><label>Evidence region CSS<input id="region"></label><label>API endpoint contains<input id="endpoint"></label><label>Required JSON paths (comma separated)<input id="fields" placeholder="$.data[0].name"></label><button onclick="addStep()">Add to workflow</button> <button class="danger" onclick="s.value='[]';drawQueue()">Clear workflow</button><p>Advanced workflow (optional JSON)</p><textarea id=s rows=10>[]</textarea></details><label><input type="checkbox" id="autoClock"> Check visible current-time elements with IDs on the first page (includes dated time tags)</label><br><label><input id="headed"  type="checkbox"> Show Chromium during test or replay</label><br><div class="footer-actions"><button class="primary" onclick=start()>Start test</button><button class="danger" onclick=stopRun()>Stop test</button><button onclick="preview(last)">Replay last run</button></div></section><section id="activity"><h2>Live execution</h2><button class="danger" onclick="stopRun()">Stop after current step</button><progress id=bar value=0 max=1 aria-label="Test progress"></progress><p id=msg role="status"></p><a id=report target=_blank>Report</a> <a id="analysisLink" hidden target="_blank">Data analysis</a> <a id="runOverview" hidden>Review outcomes</a> <a id="apiLink" hidden target="_blank">API tests & Postman</a> <a id="graphLink" hidden target="_blank">Graph & evidence</a>
-<iframe title="Live logs" src="/logs?embed=1" style="border:0;width:100%;height:clamp(360px,calc(100dvh - 220px),840px)"></iframe><div id="caseList"></div><div id="stream" hidden></div><pre id=log hidden></pre></section><section id="playground" hidden><h2>LLM playground</h2><p>Uses the model configuration in Test workspace.</p><button onclick="sendChat(true)">Verify endpoint</button><div id="conversation"></div><textarea id="prompt" aria-label="Message to model" placeholder="Type a message"></textarea><button class="primary" onclick="sendChat(false)">Send message</button></section><section id="historyPanel" hidden><h2>Reports & replay</h2><button onclick="loadHistory()">Refresh</button><label>Replay engine <select id="engine"><option value="playwright">Playwright</option><option value="selenium">Selenium input + Playwright evidence</option></select></label>
-<p>Replay repeats saved actions. For older visibility-only reports, run a new selector test to discover buttons.</p><div id="reviewPlan"  hidden class="bubble"></div><div id="historyList"></div></section></main><script>let last, discovered=[],currentMode="selector";function mode(x){document.querySelectorAll("[data-mode]").forEach(b=>{const active=b.dataset.mode===x;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))});currentMode=x;quick.hidden=x!=="selector";modeTitle.textContent=x+" testing";selectorPanel.hidden=x==="manual"||x==="website";functionalPanel.hidden=x!=="selector";a.checked=x!=="manual";manual.checked=x==="manual"}function addSelected(){let v=[...elements.selectedOptions].filter(o=>o.value!=="").map(o=>discovered[Number(o.value)].selector);if(target.value.trim())v.push(target.value.trim());multi.value=[...new Set([...multi.value.split("\n").filter(Boolean),...v])].join("\n")}mode("selector");async function pickElement(){try{inspectStatus.textContent='Select an element in the opened browser';let r=await fetch('/pick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.value,browser_path:p.value})});let x=await r.json();if(!r.ok)throw Error(x.detail);target.value=x.selector;multi.value=[...new Set([...multi.value.split("\n").filter(Boolean),x.selector])].join("\n");inspectStatus.textContent='Selected: '+x.label}catch(e){inspectStatus.textContent=e.message}}async function discover(validate=false){const scanned=u.value;try{inspectStatus.textContent='Inspecting website…';let r=await fetch('/inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.value,browser_path:p.value,selector:validate?target.value:''})});let x=await r.json();if(!r.ok)throw Error(x.detail);if(scanned!==u.value)return;planUrl=scanned;currentPlan=x.plan||[];batch.hidden=true;explorer.open=!validate;discovered=x.items;showGroups(x.groups||[]);explorer.hidden=!x.explorer;flowFrame.srcdoc=x.explorer||'';elements.replaceChildren(new Option('Select discovered element',''));discovered.forEach((e,i)=>elements.add(new Option(e.label+' — '+e.selector,i)));inspectStatus.textContent=validate?JSON.stringify(x.match):discovered.length+' elements detected';}catch(e){inspectStatus.textContent=e.message}}function choose(){if(elements.value!=='')target.value=discovered[Number(elements.value)].selector}function addStep(){try{if(!target.value.trim())throw Error('Enter selector');let steps=JSON.parse(s.value);steps.push({action:act.value,clock_format:fmt.value,tolerance_s:Number(tol.value),offset_min:zone.value===""?null:Number(zone.value),selector:target.value,value:val.value,expected_selector:exp.value,expected_text:txt.value,evidence_selector:region.value,endpoint:endpoint.value,fields:fields.value.split(",").map(x=>x.trim()).filter(Boolean)});s.value=JSON.stringify(steps,null,2);drawQueue();inspectStatus.textContent='Step added';}catch(e){inspectStatus.textContent=e.message}} async function stopRun(){if(last)await fetch("/stop/"+last,{method:"POST"})} async function start(replay=false,scope='all',inputs={},batchSteps=null,apiWindow=0){try{view(2);msg.textContent='Starting…';let r=await fetch(replay&&last?'/replay/'+last+'?scope='+encodeURIComponent(scope):'/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.value,api_window:apiWindow,replay_engine:document.getElementById('engine').value,report_selector:batchSteps?"":reportRegion.value.trim(),inputs,auto_clock:!batchSteps&&autoClock.checked,clock_tolerance:Number(tol.value),clock_offset:zone.value===''?null:Number(zone.value),headed:headed.checked,base_url:apiWindow?"":b.value,model:m.value,api_key:k.value,browser_path:p.value,mode:batchSteps?"selector":currentMode,selectors:batchSteps?[]:multi.value.split("\n").map(x=>x.trim()).filter(Boolean),search_term:autoQuery.value||"test",automatic:!batchSteps&&a.checked&&currentMode!=="manual"&&!replay,manual:!batchSteps&&currentMode==="manual",vision:!apiWindow&&vision.checked,vision_url:vb.value,vision_model:vm.value,vision_key:vk.value,contextual:ctx.checked,allow_interactions:allow.checked,steps:batchSteps||(!replay&&currentMode==="selector"?JSON.parse(s.value):[])})});let x=await r.json();if(!r.ok)throw Error(JSON.stringify(x));last=x.id;runOverview.hidden=true;apiLink.hidden=true;graphLink.hidden=true;analysisLink.hidden=true;shown=0;stream.replaceChildren();view(2);report.hidden=true;while(true){let y=await(await fetch('/status/'+x.id)).json();bar.max=y.total;bar.value=y.done;msg.textContent=y.status+' | '+y.current+' | '+y.done+'/'+y.total+' | LLM '+y.reviewed+'/'+y.cases.length;caseRows(caseList,y,x.id);log.textContent=y.cases.map(c=>c.id+' '+c.status+' '+c.reason).join('\n');if(y.status!=='running'){analysisLink.href='/dashboard?run='+x.id+'&view=analysis';analysisLink.hidden=true;graphLink.href='/dashboard?run='+x.id+'&view=graph';graphLink.hidden=true;runOverview.href='/dashboard?run='+x.id;runOverview.hidden=false;runOverview.textContent="Open developer report";apiLink.hidden=true;apiLink.href='/dashboard?run='+x.id+'&view=apis';break};await new Promise(r=>setTimeout(r,1500))}}catch(e){msg.textContent=e.message}}</script>
+<iframe title="Live logs" src="/logs?embed=1" style="border:0;width:100%;height:clamp(360px,calc(100dvh - 220px),840px)"></iframe><div id="caseList"></div><div id="stream" hidden></div><pre id=log hidden></pre></section><section id="playground" hidden><h2>LLM playground</h2><p>Uses the model configuration in Test workspace.</p><button onclick="sendChat(true)">Verify endpoint</button><div id="conversation"></div><textarea id="prompt" aria-label="Message to model" placeholder="Type a message"></textarea><button class="primary" onclick="sendChat(false)">Send message</button></section><section id="historyPanel" hidden><h2>Reports & replay</h2><a class="new" href="/dashboard?view=historyAnalytics">Compare past tests</a> <button onclick="loadHistory()">Refresh</button><label>Replay engine <select id="engine"><option value="playwright">Playwright</option><option value="selenium">Selenium input + Playwright evidence</option></select></label>
+<p>Replay repeats saved actions. For older visibility-only reports, run a new selector test to discover buttons.</p><div id="reviewPlan"  hidden class="bubble"></div><div id="historyList"></div></section></main><script>let last, discovered=[],currentMode="selector";function mode(x){document.querySelectorAll("[data-mode]").forEach(b=>{const active=b.dataset.mode===x;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))});currentMode=x;quick.hidden=x!=="selector";modeTitle.textContent=x+" testing";selectorPanel.hidden=x==="manual"||x==="website";functionalPanel.hidden=x!=="selector";a.checked=x!=="manual";manual.checked=x==="manual"}function addSelected(){let v=[...elements.selectedOptions].filter(o=>o.value!=="").map(o=>discovered[Number(o.value)].selector);if(target.value.trim())v.push(target.value.trim());multi.value=[...new Set([...multi.value.split("\n").filter(Boolean),...v])].join("\n")}mode("selector");async function pickElement(){try{inspectStatus.textContent='Select an element in the opened browser';let r=await fetch('/pick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.value,browser_path:p.value})});let x=await r.json();if(!r.ok)throw Error(x.detail);target.value=x.selector;multi.value=[...new Set([...multi.value.split("\n").filter(Boolean),x.selector])].join("\n");inspectStatus.textContent='Selected: '+x.label}catch(e){inspectStatus.textContent=e.message}}async function discover(validate=false){const scanned=u.value;try{inspectStatus.textContent='Inspecting website…';let r=await fetch('/inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:u.value,browser_path:p.value,selector:validate?target.value:''})});let x=await r.json();if(!r.ok)throw Error(x.detail);if(scanned!==u.value)return;planUrl=scanned;currentPlan=x.plan||[];batch.hidden=true;explorer.open=!validate;discovered=x.items;showGroups(x.groups||[]);explorer.hidden=!x.explorer;flowFrame.srcdoc=x.explorer||'';elements.replaceChildren(new Option('Select discovered element',''));discovered.forEach((e,i)=>elements.add(new Option(e.label+' — '+e.selector,i)));inspectStatus.textContent=validate?JSON.stringify(x.match):discovered.length+' elements detected';}catch(e){inspectStatus.textContent=e.message}}function choose(){if(elements.value!=='')target.value=discovered[Number(elements.value)].selector}function addStep(){try{if(!target.value.trim())throw Error('Enter selector');let steps=JSON.parse(s.value);steps.push({action:act.value,clock_format:fmt.value,tolerance_s:Number(tol.value),offset_min:zone.value===""?null:Number(zone.value),selector:target.value,value:val.value,expected_selector:exp.value,expected_text:txt.value,evidence_selector:region.value,endpoint:endpoint.value,fields:fields.value.split(",").map(x=>x.trim()).filter(Boolean)});s.value=JSON.stringify(steps,null,2);drawQueue();inspectStatus.textContent='Step added';}catch(e){inspectStatus.textContent=e.message}} async function stopRun(){if(last)await fetch("/stop/"+last,{method:"POST"})} let launchPending=false
+async function start(replay=false,scope='all',inputs={},batchSteps=null,apiWindow=0,replayRequest=null){
+ if(launchPending){if(replayRequest)replayRequest.note.textContent='A test is already active.';return false}
+ launchPending=true
+ let accepted=false
+ try{
+  if(!replay)view(2)
+  msg.textContent='Starting…'
+  const base=replayRequest?.baseline||last
+  const payload={url:replayRequest?.url||u.value,api_window:apiWindow,replay_engine:document.getElementById('engine').value,
+   report_selector:batchSteps||replay?"":reportRegion.value.trim(),inputs,auto_clock:!replay&&!batchSteps&&autoClock.checked,
+   clock_tolerance:Number(tol.value),clock_offset:zone.value===''?null:Number(zone.value),headed:headed.checked,
+   base_url:apiWindow?"":b.value,model:m.value,api_key:k.value,browser_path:p.value,mode:batchSteps?"selector":currentMode,
+   selectors:batchSteps||replay?[]:multi.value.split("\n").map(x=>x.trim()).filter(Boolean),search_term:autoQuery.value||"test",
+   automatic:!batchSteps&&a.checked&&currentMode!=="manual"&&!replay,manual:!replay&&!batchSteps&&currentMode==="manual",
+   vision:!apiWindow&&vision.checked,vision_url:vb.value,vision_model:vm.value,vision_key:vk.value,contextual:ctx.checked,
+   allow_interactions:replayRequest?replayRequest.authorized:allow.checked,
+   steps:batchSteps||(!replay&&currentMode==="selector"?JSON.parse(s.value):[])}
+  const r=await fetch(replay&&base?'/replay/'+base+'?scope='+encodeURIComponent(scope):'/run',
+   {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+  const x=await r.json()
+  if(!r.ok)throw Error(typeof x.detail==='string'?x.detail:JSON.stringify(x.detail||x))
+  accepted=true
+  last=x.id;runOverview.hidden=true;apiLink.hidden=true;graphLink.hidden=true;analysisLink.hidden=true;shown=0;stream.replaceChildren()
+  if(replayRequest){reviewPlan.hidden=true;reviewPlan.replaceChildren()}
+  view(2);report.hidden=true
+  const liveFrame=document.querySelector('#activity iframe')
+  if(liveFrame)liveFrame.src='/logs?embed=1&run='+encodeURIComponent(x.id)
+  while(true){
+   const reply=await fetch('/status/'+x.id,{cache:'no-store'})
+   if(!reply.ok)throw Error('Could not load run status. Check Reports when the run completes.')
+   const y=await reply.json()
+   bar.max=Math.max(1,y.total);bar.value=y.done
+   msg.textContent=y.status+' | '+y.current+' | '+y.done+'/'+y.total+' | LLM '+y.reviewed+'/'+y.cases.length+(replay&&base?' | Retest of '+base:'')
+   caseRows(caseList,y,x.id);log.textContent=y.cases.map(c=>c.id+' '+c.status+' '+c.reason).join('\n')
+   if(y.status!=='running'){
+    analysisLink.href='/dashboard?run='+x.id+'&view=analysis';analysisLink.hidden=false
+    graphLink.href='/dashboard?run='+x.id+'&view=graph';graphLink.hidden=false
+    runOverview.href='/dashboard?run='+x.id;runOverview.hidden=false;runOverview.textContent=replay?'Open retest comparison':'Open developer report'
+    apiLink.href='/dashboard?run='+x.id+'&view=apis';apiLink.hidden=false
+    break
+   }
+   await new Promise(r=>setTimeout(r,1500))
+  }
+  return true
+ }catch(e){
+  msg.textContent=e.message
+  if(replayRequest&&!accepted)replayRequest.note.textContent=e.message
+  return false
+ }finally{launchPending=false}
+}</script>
 <script>
 const panels=['workspace','playground','activity','historyPanel','pilot','studioSetup'];function view(i){document.querySelectorAll("[data-view]").forEach(b=>{const active=Number(b.dataset.view)===i;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))});panels.forEach((p,j)=>document.getElementById(p).hidden=i!==j);if(i===3)loadHistory()}
 function bubble(parent,role,content){let d=document.createElement('div');d.className='bubble';let h=document.createElement('strong');h.textContent=role;d.append(h,document.createTextNode(content));parent.append(d)}
@@ -229,22 +279,35 @@ async function preview(id,selected){
      s.value='[]';drawQueue();allow.checked=false;a.checked=true;reportRegion.value='';view(0);multi.scrollIntoView()
    }
  }
+ scope.setAttribute('aria-label','Replay scope')
  scope.onchange=()=>{
    panel.replaceChildren()
    const end=scope.value==='all'?run.workflow.length:run.cases.reduce((n,c,i)=>(scope.value==='failed'?c.status==='FAILED':c.id===scope.value)?i+1:n,0)
-   const inputs={}
-   element('p','Earlier actions repeat to restore state. Review every step. Interactions require authorization in Test workspace.',panel)
-   run.workflow.slice(0,end).forEach((s,i)=>{
-     const c=run.cases[i]||{}
-     element('p',(c.id||i+1)+' · '+(c.origin||'recorded')+' · '+s.action+' '+s.selector+' '+(s.action==='navigate'?s.value.split('?')[0]:'')+' '+(s.expected_text||''),panel)
-     if(s.requires_input){
-       const input=element('input','',panel);input.type='password';input.placeholder='Fresh test value for '+c.id;inputs[c.id]=input
+   const steps=run.workflow.slice(0,end),inputs={}
+   const needsApproval=steps.some(s=>['click','fill','press','search','link'].includes(s.action))
+   element('p','Retest baseline: '+id+' · '+end+' recorded steps. Earlier steps repeat to restore state; no new discovery or planner runs.',panel)
+   const list=element('details','',panel);element('summary','Review '+end+' recorded steps',list)
+   steps.forEach((step,i)=>{
+     const c=run.cases[i]||{},key='TC-'+String(i+1).padStart(3,'0')
+     element('p',(c.id||key)+' · '+step.action+' '+step.selector+' '+(step.action==='navigate'?String(step.value||'').split('?')[0]:'')+' '+(step.expected_text||''),list)
+     if(step.requires_input||step.requires_url){
+       const label=element('label',step.requires_url?'Full original URL for '+key+' (not retained)':'Fresh test value for '+key+' (not retained)',panel)
+       const input=element('input','',label);input.type='password';input.autocomplete='off';input.placeholder=step.requires_url?'Include original query / fragment':'Enter the value to use';inputs[key]={input,url:!!step.requires_url}
+       if(!step.requires_url){const blankLabel=element('label','',panel);const blank=element('input','',blankLabel);blank.type='checkbox';blankLabel.append(document.createTextNode('Use empty text for '+key));inputs[key].blank=blank;blank.onchange=()=>{input.disabled=blank.checked;if(blank.checked)input.value=''}}
      }
    })
-   element('button','Play '+end+' steps and compare',panel).onclick=()=>{
-     last=id
-     const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value]))
-     box.replaceChildren();box.hidden=true;start(true,scope.value,values)
+   const approval=element('label','',panel);approval.className='replay-approval';const confirmBox=element('input','',approval);confirmBox.type='checkbox'
+   approval.append(document.createTextNode('I reviewed and authorize these recorded interactions on this website. They may change site data.'))
+   approval.hidden=!needsApproval
+   const note=element('p','',panel);note.setAttribute('role','status')
+   const play=element('button','▶ Retest '+end+' steps & compare',panel);play.className='primary'
+   play.onclick=async()=>{
+     if(needsApproval&&!confirmBox.checked){note.textContent='Authorize the recorded interactions first.';confirmBox.focus();return}
+     for(const entry of Object.values(inputs)){if(!entry.input.value.trim()&&!entry.blank?.checked){note.textContent='Enter each required fresh value or URL, or explicitly use empty text.';entry.input.focus();return}}
+     const values=Object.fromEntries(Object.entries(inputs).map(([key,v])=>[key,v.input.value]))
+     play.disabled=true;note.textContent='Starting recorded retest…'
+     try{await start(true,scope.value,values,null,0,{baseline:id,url:values['TC-001']&&inputs['TC-001']?.url?values['TC-001']:run.url,authorized:confirmBox.checked,note})}
+     finally{play.disabled=false}
    }
  }
  if(selected&&[...scope.options].some(o=>o.value===selected))scope.value=selected
@@ -278,6 +341,6 @@ const params=new URLSearchParams(location.search)
 if(params.get('tab')==='history')view(3)
 if(params.get('tab')==='model')view(1)
 if(params.has('pick'))restorePlan(params.get('pick'))
-if(params.has('run'))preview(params.get('run'),params.get('case'))
+if(params.has('run'))preview(params.get('run'),params.get('case')||params.get('scope'))
 </script>
 </body></html>

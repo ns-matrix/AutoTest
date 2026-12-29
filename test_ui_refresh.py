@@ -15,6 +15,8 @@ from playwright.sync_api import sync_playwright, expect
 ROOT = Path(__file__).resolve().parent
 BASE = 'http://autotest.local'
 RID = '0123456789ab'
+OLD = '0123456789aa'
+NEW = '0123456789ac'
 RUN = {'id': RID, 'started': '2026-12-23T09:00:00Z',
        'url': 'https://example.test', 'status': 'completed'}
 SUMMARY = dict(RUN, stats={'total': 2, 'PASSED': 1, 'FAILED': 1,
@@ -26,11 +28,33 @@ SUMMARY = dict(RUN, stats={'total': 2, 'PASSED': 1, 'FAILED': 1,
                       {'id': 'TC-002', 'status': 'FAILED', 'title': 'Search results',
                        'selector': '#query', 'action': 'search', 'evidence': [],
                        'reason': 'No results'}])
+OLD_RUN=dict(RUN,id=OLD,started='2026-12-22T09:00:00Z')
+LOG_EVENTS=[{'seq':i+1,'time':RUN['started'],'run':RID,'case':'TC-002','role':role,'content':content} for i,(role,content) in enumerate([('LLM output','model reply'),('Playwright','click #query'),('Replay','restoring state'),('Result','FAILED no results')])]
 PAGES = {'/': 'index.html', '/dashboard': 'dashboard.html',
          '/client': 'client.html', '/logs': 'logs.html'}
 
 def fixture(route):
     path = urlsplit(route.request.url).path
+    if path == '/reports/' + RID + '/result.json':
+        payload=dict(RUN,atomic=True,workflow=[{'action':'navigate','value':RUN['url']},{'action':'search','selector':'#query','value':'','requires_input':True}],cases=SUMMARY['cases'])
+        return route.fulfill(status=200,content_type='application/json',body=json.dumps(payload))
+    if path == '/replay/' + RID:
+        sent=route.request.post_data_json
+        assert sent['allow_interactions'] and sent['inputs']['TC-002']=='new input'
+        return route.fulfill(status=200,content_type='application/json',body=json.dumps({'id':NEW}))
+    if path == '/status/' + NEW:
+        return route.fulfill(status=200,content_type='application/json',body=json.dumps({'status':'completed','current':'completed','total':2,'done':2,'reviewed':2,'cases':SUMMARY['cases']}))
+    if path == '/history/compare':
+        payload=route.request.post_data_json
+        assert set(payload['run_ids'])=={RID,OLD}
+        a=dict(RUN,total=2,PASSED=1,FAILED=1,undecided=0,pass_pct=50,duration_ms=150,load_ms=25,api_errors=1,image_errors=0)
+        b=dict(a,id=OLD,started=OLD_RUN['started'],PASSED=2,FAILED=0,pass_pct=100)
+        result={'url':RUN['url'],'baseline':payload['baseline'],'runs':[b,a],
+                'comparisons':[{'run_id':RID,'counts':{'matched':2,'added':0,'not_run':0,'regression':1,'fixed':0,'evidence_changed':0},'delta':{'pass_pct':-50,'duration_ms':0,'api_errors':1,'image_errors':0},
+                                'rows':[{'previous_id':'TC-002','current_id':'TC-002','previous':'PASSED','current':'FAILED','kind':'regression','action':'search','selector':'#query','evidence':{'state':'Missing observation'},'previous_reason':'OK','current_reason':'No results'}]}],
+                'notes':['Case matching is based on recorded assertions.'],'ai_status':'completed' if payload['ai'] else 'not_requested',
+                'ai_summary':'One case regressed.','ai_highlights':['Review TC-002']}
+        return route.fulfill(status=200,content_type='application/json',body=json.dumps(result))
     if path == '/reports/' + RID + '/index.html':
         # Deliberately match the old saved report's fixed-width screen CSS.
         return route.fulfill(status=200, content_type='text/html', body="""<!doctype html>
@@ -54,9 +78,9 @@ def fixture(route):
         return route.fulfill(status=200, content_type='text/css' if path.endswith('.css') else 'application/javascript',
                              body=file.read_text(encoding='utf8'))
     if path == '/live-events':
-        return route.fulfill(status=200, content_type='text/event-stream', body='data: []\n\n')
+        return route.fulfill(status=200, content_type='text/event-stream', body='data: '+json.dumps(LOG_EVENTS)+'\n\n')
     values = {'/health': {'backend': 'online', 'running': 0},
-              '/history': [RUN], '/overview/' + RID: SUMMARY, '/activity': [],
+              '/model-health': {'state':'connected','label':'Connected','ms':12}, '/history': [RUN,OLD_RUN], '/overview/' + RID: SUMMARY, '/activity': [],
               '/chat': {'reply': 'OK'}, '/client/send': {'status': 200, 'ms': 5, 'ttfb': 2,
               'time': '12:00:00', 'headers': {}, 'text': '{"ok":true}'}}
     if path in values:
@@ -89,6 +113,38 @@ class UIRefreshTest(unittest.TestCase):
         self.assertIn(':disabled', css)
         self.assertIn('.dashboard-page main { width:100%; max-width:none', css)
         self.assertNotIn('height:78vh', (ROOT / 'dashboard.html').read_text(encoding='utf8'))
+
+    @unittest.skipUnless(os.getenv('AUTOTEST_BROWSER'), 'Set AUTOTEST_BROWSER to a Chromium executable')
+    def test_auto_health_split_logs_history_and_retest(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=os.environ['AUTOTEST_BROWSER'],args=['--no-sandbox'])
+            page=browser.new_page(viewport={'width':1440,'height':900},reduced_motion='reduce')
+            page.route('**/*',fixture)
+            page.goto(BASE+'/logs')
+            expect(page.locator('#llmState')).to_contain_text('Connected')
+            expect(page.locator('#entries')).to_contain_text('model reply')
+            expect(page.locator('#entries')).to_contain_text('click #query')
+            expect(page.locator('#llmEntries')).to_contain_text('model reply')
+            expect(page.locator('#browserEntries')).to_contain_text('click #query')
+            page.get_by_role('button',name='Replay',exact=True).click()
+            expect(page.locator('#focusedEntries')).to_contain_text('restoring state')
+            expect(page.locator('#entries')).to_contain_text('model reply')
+            page.goto(BASE+'/dashboard?run='+RID+'&view=historyAnalytics')
+            page.get_by_role('button',name='Compare selected runs').click()
+            expect(page.locator('.history-report')).to_contain_text('Regression')
+            page.get_by_role('button',name='Analyse with AI').click()
+            expect(page.locator('.history-ai')).to_contain_text('One case regressed.')
+            page.goto(BASE+'/?run='+RID+'&scope=failed')
+            expect(page.locator('#reviewPlan')).to_contain_text('Retest baseline')
+            page.locator('#reviewPlan input[type=password]').fill('new input')
+            play=page.get_by_role('button',name='▶ Retest 2 steps & compare')
+            play.click()
+            expect(page.locator('#reviewPlan')).to_contain_text('Authorize the recorded interactions first')
+            page.locator('#reviewPlan .replay-approval input').check()
+            play.click()
+            expect(page.locator('#runOverview')).to_contain_text('Open retest comparison')
+            expect(page.locator('#runOverview')).to_have_attribute('href','/dashboard?run='+NEW)
+            browser.close()
 
     @unittest.skipUnless(os.getenv('AUTOTEST_BROWSER'), 'Set AUTOTEST_BROWSER to a Chromium executable')
     def test_saved_report_fills_screen_and_expands(self):

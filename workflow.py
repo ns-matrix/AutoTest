@@ -80,13 +80,41 @@ def selection(old, scope):
     # Restore state once through the last target. Never launch a fresh planner.
     return actions[:ids[-1]+1], [cases[i]['id'] for i in ids]
 
+def resolve_replay(old, scope, inputs, url, authorized):
+    """Restore the recorded prefix using fresh values; never mutate the baseline."""
+    from copy import deepcopy
+    actions, targets = selection(old, scope)
+    actions = deepcopy(actions)
+    if not actions or not all(isinstance(s,dict) for s in actions) or actions[0].get('action')!='navigate':
+        raise HTTPException(400,'Saved replay must start with navigation')
+    for i, step in enumerate(actions, 1):
+        key=f'TC-{i:03}'
+        if step.get('requires_url'):
+            supplied=inputs.get(key,url if i==1 else '')
+            try:
+                p=urlsplit(supplied)
+                clean=p._replace(query='',fragment='',netloc=p.netloc.rsplit('@',1)[-1]).geturl()
+                valid=p.scheme in ('http','https') and p.hostname and clean==step['value'] and supplied!=step['value']
+            except (TypeError,ValueError,KeyError):
+                valid=False
+            if not valid:
+                raise HTTPException(400,'Re-enter original URL including query for '+key)
+            step['value']=supplied
+        if step.get('requires_input'):
+            if key not in inputs:
+                raise HTTPException(400,'Fresh input required for '+key)
+            step['value']=inputs[key]
+    if any(s.get('action') in ('click','fill','press','search','link') for s in actions) and not authorized:
+        raise HTTPException(400,'Authorize recorded interactions before replay')
+    return actions, targets
+
 def metrics(run):
     cases = run['cases']
     counts = {s:sum(c['status']==s for c in cases) for s in ('PASSED','FAILED','SKIPPED','INCONCLUSIVE','OBSERVED')}
     n = counts['PASSED']+counts['FAILED']
     targets = run.get('targets',[])
     return dict(total=len(cases), **counts, pass_pct=round(100*counts['PASSED']/n,1) if n else None,
-                target_results={c['id']:c['status'] for c in cases if c['id'] in targets})
+                target_results={target:next((c['status'] for c in cases if c['id']==target),'NOT RUN') for target in targets})
 
 def infer_format(value):
     """Only infer unambiguous numeric displays. Never guess day/month order."""

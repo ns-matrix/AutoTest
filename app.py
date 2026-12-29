@@ -9,7 +9,7 @@ from controls import DisabledControl, arrows, mark, movement, POSITION, start_dr
 from insights import collect, analyse, render_analysis, tool_record
 from typing import Literal
 from interactions import state, verify, visit
-from workflow import infer_format, clock, stamp, guard, check_url, selection, metrics
+from workflow import infer_format, clock, stamp, guard, check_url, selection, resolve_replay, metrics
 import asyncio, json, os, shutil, uuid, html, time, re
 from pathlib import Path
 from urllib.parse import urlsplit, urljoin
@@ -496,9 +496,20 @@ async def execute_run(rid,cfg):
             except Exception: log('System','Driver cleanup failed')
         run['case_id']=''
         if run.get('baseline') and (REPORTS/run['baseline']/'result.json').is_file():
-            old=json.loads((REPORTS/run['baseline']/'result.json').read_text(encoding='utf8'));run['comparison']=compare(old['cases'][:len(run['cases'])] if run.get('targets') else old['cases'],run['cases'])
-            try: run['regression_summary']=observation(await ask(cfg,[{'role':'system','content':'Return JSON with observation summarizing only supplied old/new QA differences.'},{'role':'user','content':json.dumps(run['comparison'])[:12000]}]),'See comparison table.')
-            except Exception:run['regression_summary']='AI comparison unavailable.'
+            old=json.loads((REPORTS/run['baseline']/'result.json').read_text(encoding='utf8'));run['comparison']=compare(old['cases'][:run.get('replay_steps',len(old['cases']))] if run.get('targets') else old['cases'],run['cases'])
+            targets=set(run.get('targets',[]))
+            compared=[x for x in run['comparison'] if not targets or x['id'] in targets]
+            fixed=sum(x['previous']=='FAILED' and x['current']=='PASSED' for x in compared)
+            regressions=sum(x['previous']=='PASSED' and x['current']=='FAILED' for x in compared)
+            missing=sum(x['current']=='NOT RUN' for x in compared)
+            run['regression_summary']=f'{len(compared)} cases compared · {fixed} fixed · {regressions} regressions · {missing} not run.'
+            if cfg.base_url:
+                try:
+                    facts=[{k:x[k] for k in ('id','previous','current','changed')} for x in compared[:80]]
+                    raw=await ask(cfg,[{'role':'system','content':'Return JSON with observation summarizing only the supplied measured verdict changes. Do not invent causes. The cases are sampled.'},{'role':'user','content':json.dumps({'summary':run['regression_summary'],'cases':facts,'sampled':len(compared)>80})}],500)
+                    note=json.loads(raw).get('observation')
+                    if isinstance(note,str) and note.strip():run['regression_ai_note']=note[:1800]
+                except Exception:log('Analysis','Retest AI comparison unavailable')
         run['current']='Comparing report data'
         try:
             await analyse(run,d,cfg)
@@ -602,28 +613,17 @@ async def replay(rid:str,cfg:Run,scope:str='all'):
     p=REPORTS/rid/'result.json'
     if not p.exists():raise HTTPException(404)
     old=json.loads(p.read_text(encoding='utf8'))
-    actions,targets=selection(old,scope)
+    actions,targets=resolve_replay(old,scope,cfg.inputs,cfg.url,cfg.allow_interactions)
     if cfg.replay_engine=='selenium' and not Path(os.getenv('AUTOTEST_CHROMEDRIVER','')).is_file():
         raise HTTPException(400,'Set AUTOTEST_CHROMEDRIVER before starting Studio or choose Playwright')
-    for i,step in enumerate(actions,1):
-        if step.get('requires_url'):
-            if i!=1 or safe_url(cfg.url)!=step['value'] or cfg.url==step['value']:
-                raise HTTPException(400,'Re-enter original URL including query in workspace')
-            step['value']=cfg.url
-        if step.get('requires_input'):
-            key=f'TC-{i:03}'
-            if key not in cfg.inputs: raise HTTPException(400,'Fresh input required for '+key)
-            step['value']=cfg.inputs[key]
-    if any(s['action'] in ('click','fill','press','search','link') for s in actions) and not cfg.allow_interactions:
-        raise HTTPException(400,'Authorize interactions in workspace before replay')
     cfg.url=actions[0]['value']
     cfg.steps=[Step(**s) for s in actions[1:]]
     cfg.automatic=cfg.manual=cfg.auto_clock=False
     cfg.mode='functional'
     result=await start(cfg)
-    root=old.get('root_id',rid)
+    root=old.get('root_id') or rid
     initial={k:v for k,v in actions[0].items() if k in ('data_selector','data_offset','data_tolerance','title')}
-    runs[result['id']].update(baseline=rid,targets=targets,root_id=root if re.fullmatch('[a-f0-9]{12}',root) else rid,initial=initial)
+    runs[result['id']].update(baseline=rid,targets=targets,replay_steps=len(actions),replay_scope=scope,root_id=root if isinstance(root,str) and re.fullmatch('[a-f0-9]{12}',root) else rid,initial=initial)
     return result
 
 @app.post("/inspect")
@@ -647,10 +647,17 @@ async def pick(cfg:Inspect):
             await page.expose_binding('qaPick',picked);await page.add_init_script('('+PICKER+')()');await page.goto(cfg.url);return await asyncio.wait_for(future,120)
         finally:await browser.close()
 
-class ChatRequest(BaseModel):
-    base_url:str
+class ModelConnection(BaseModel):
+    base_url:str=''
     model:str='auto'
     api_key:str=''
+
+@app.post('/model-health')
+async def model_health(cfg:ModelConnection):
+    from model_health import probe
+    return await probe(cfg)
+
+class ChatRequest(ModelConnection):
     messages:list[dict]=Field(max_length=30)
 @app.post('/chat')
 async def chat_route(cfg:ChatRequest):
@@ -658,6 +665,38 @@ async def chat_route(cfg:ChatRequest):
     try:return {'reply':await ask(cfg,cfg.messages,800)}
     except httpx.HTTPStatusError as e:raise HTTPException(502,'Model endpoint HTTP '+str(e.response.status_code))
     except Exception as e:raise HTTPException(502,type(e).__name__)
+class HistoryCompareRequest(ModelConnection):
+    run_ids:list[str]=Field(min_length=2,max_length=8)
+    baseline:str
+    ai:bool=False
+
+@app.post('/history/compare')
+async def history_compare(cfg:HistoryCompareRequest):
+    from history_analytics import compare_history, ai_facts
+    try:
+        result=await asyncio.to_thread(compare_history,REPORTS,cfg.run_ids,cfg.baseline)
+    except ValueError as exc:
+        raise HTTPException(400,str(exc))
+    result['ai_status']='not_requested'
+    if cfg.ai:
+        if not cfg.base_url:
+            result['ai_status']='disabled'
+        else:
+            try:
+                facts=ai_facts(result)
+                raw=await ask(cfg,[{'role':'system','content':'Return JSON only with summary (string) and highlights (array of strings). Summarize supplied historical QA comparisons, prioritize actual matched pass-to-fail regressions and fail-to-pass fixes, mention changes in coverage and unknown observations. Do not infer root causes, alter verdicts, invent evidence or treat added/not-run cases as regressions. Durations do not prove performance regressions. Mention run and case IDs when useful.'},{'role':'user','content':json.dumps(facts)}],700)
+                answer=json.loads(raw)
+                summary=answer.get('summary')
+                highlights=answer.get('highlights')
+                if not isinstance(summary,str) or not summary.strip() or not isinstance(highlights,list):
+                    raise ValueError('Invalid model summary')
+                result['ai_summary']=summary[:3000]
+                result['ai_highlights']=[x[:500] for x in highlights[:8] if isinstance(x,str)]
+                result['ai_status']='completed'
+            except Exception:
+                result['ai_status']='unavailable'
+    return result
+
 @app.get('/history')
 def history():
     out=[]

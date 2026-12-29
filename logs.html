@@ -1,94 +1,122 @@
 <!doctype html>
 <html lang="en"><head><script defer src="/studio-ui.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AutoTest • Logs</title>
-<style>
-*{box-sizing:border-box}body{font:15px/1.5 system-ui;background:#f2f6f8;color:#193049;margin:0}main{max-width:1080px;margin:auto;padding:24px}
-header{position:sticky;top:0;background:#f2f6f8;padding:12px 0}h1{margin:8px 0}a{color:#066b67}
-nav,form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-button,select,input{border:1px solid #cad7e0;border-radius:8px;padding:10px;background:white;color:inherit;max-width:100%}
-button{cursor:pointer}button.active{background:#105b5d;color:white}select{flex:2}input{flex:1}
-article{background:white;border-left:4px solid #158375;margin:8px 0;padding:15px;border-radius:6px}
-article.bad{border-color:#c94b35}small{color:#4a657c}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:0;font:14px/1.6 system-ui}
-
-html,body{height:100%;margin:0}main{display:flex;flex-direction:column;max-width:1360px;height:100%;padding:12px}
-header{position:static;padding:0}#entries{overflow:auto;flex:1;min-height:120px}
-#counts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}#counts b{background:#deebf1;padding:7px 12px;border-radius:7px;font-size:13px}
-article{display:grid;grid-template-columns:190px 1fr;gap:10px;margin:4px 0;padding:12px}
-pre{margin:0}h1{font-size:21px}#connection{float:right;color:#067266}small{white-space:pre-line}
-@media(max-width:640px){article{display:block}button,input,select{font-size:12px;padding:6px}}
-</style>
 <link rel="stylesheet" href="/studio-ui.css">
 </head><body class="studio-page logs-page">
-<main><header><strong id="connection">Connecting…</strong><a id="home" href="/">← Studio</a><h1>Live activity</h1><div id="counts"></div>
-<form onsubmit="return false"><select id="session" aria-label="Log session"></select><input id="filter" aria-label="Search logs" placeholder="Search by case, action or text"><button type="button" id="pause" aria-pressed="false">Pause</button></form>
-<nav aria-label="Log categories"><button class="active" aria-pressed="true">Whole program</button><button>LLM input & output</button><button>Functions & Playwright</button><button>Replay</button><button>Errors</button></nav><small id="statusLine"></small></header>
-<div id="entries"></div></main>
+<main class="log-workbench">
+<header class="log-header"><div class="log-heading"><h1>Live activity</h1><span id="connection" role="status">Connecting…</span></div>
+<div id="counts"></div>
+<form onsubmit="return false" class="log-controls"><select id="session" aria-label="Log session"></select><input id="filter" aria-label="Search logs" placeholder="Search by case, action or text"><label class="follow-control"><input id="follow" type="checkbox" checked> Follow newest</label><button type="button" id="pause" aria-pressed="false">Pause</button></form>
+<small id="statusLine" role="status"></small></header>
+<div class="terminal-grid">
+<section class="terminal-panel" aria-label="Whole program terminal">
+<header class="terminal-title"><span><span class="terminal-dot"></span> All activity</span><span id="allCount">0 events</span></header>
+<div class="terminal-body" id="entries" tabindex="0" aria-label="All activity"></div>
+</section>
+<div class="terminal-lower">
+<nav class="terminal-tabs" aria-label="Log categories"><button data-log-view="split" class="active" aria-pressed="true">Split view</button><button data-log-view="llm">LLM input &amp; output</button><button data-log-view="browser">Playwright &amp; functions</button><button data-log-view="replay">Replay</button><button data-log-view="errors">Errors</button></nav>
+<div id="logPanes" class="log-panes" data-layout="split">
+<section class="terminal-panel" id="llmPane" aria-label="LLM terminal"><header class="terminal-title"><span><span class="terminal-dot model-dot"></span> LLM</span><span id="llmCount">0 events</span></header><div class="terminal-body" id="llmEntries" tabindex="0" aria-label="LLM logs"></div></section>
+<section class="terminal-panel" id="browserPane" aria-label="Playwright terminal"><header class="terminal-title"><span><span class="terminal-dot browser-dot"></span> Playwright &amp; functions</span><span id="browserCount">0 events</span></header><div class="terminal-body" id="browserEntries" tabindex="0" aria-label="Playwright logs"></div></section>
+<section class="terminal-panel" id="focusedPane" hidden aria-label="Filtered terminal"><header class="terminal-title"><span id="focusedTitle">Replay</span><span id="focusedCount">0 events</span></header><div class="terminal-body" id="focusedEntries" tabindex="0" aria-label="Filtered logs"></div></section>
+</div></div></div>
+</main>
 <script>
-let events=[],mode=0,version=0
-const tabs=[...document.querySelectorAll('nav button')]
-const field=document.querySelector('#filter'),box=document.querySelector('#entries'),run=document.querySelector('#session')
+const $=id=>document.getElementById(id),params=new URLSearchParams(location.search)
+if(params.has('embed'))document.body.classList.add('embedded-logs')
+const run=$('session'),field=$('filter'),pause=$('pause'),follow=$('follow'),state=$('connection')
+const tabs=[...document.querySelectorAll('[data-log-view]')]
+let events=[],feed=[],mode='split',paused=false,version=0,loading=false,pending=false,drawTimer=0,loadTimer=0
+const isModel=x=>/LLM|Vision|Review|model|Evidence tool|Planning/i.test(x.role)
+const isBrowser=x=>/Playwright|Function|API|Graph|Result|Discovery|Structure|Clock|Evidence|Network|Browser|Images|Replay|Timing/i.test(x.role)&&!isModel(x)
+const isError=x=>/error|fail|unavailable|429/i.test(x.role+' '+x.content)
 function pretty(v){
- try{const x=JSON.parse(v)
- if(Array.isArray(x)&&x.every(m=>m.role))return x.map(m=>m.role.toUpperCase()+'\n'+pretty(m.content)).join('\n\n')
- return JSON.stringify(x,null,2)
- }catch{return String(v)}
+ try{
+  const x=JSON.parse(v)
+  if(Array.isArray(x)&&x.every(m=>m&&m.role))return x.map(m=>String(m.role).toUpperCase()+'\n'+pretty(m.content)).join('\n\n')
+  return JSON.stringify(x,null,2)
+ }catch{return String(v??'')}
+}
+function renderTerminal(id,countId,list){
+ const box=$(id),prev=box.scrollTop,open=new Set([...box.querySelectorAll('details[open]')].map(x=>x.dataset.key))
+ box.replaceChildren();$(countId).textContent=list.length+' events'+(list.length>500?' · latest 500':'')
+ if(!list.length){const empty=document.createElement('p');empty.className='terminal-empty';empty.textContent='Waiting for matching activity…';box.append(empty);return}
+ const frag=document.createDocumentFragment()
+ for(const x of list.slice(-500)){
+  const row=document.createElement('div');row.className='terminal-line'+(isError(x)?' terminal-error':isModel(x)?' terminal-llm':isBrowser(x)?' terminal-browser':'')
+  const meta=document.createElement('div');meta.className='terminal-meta'
+  const time=String(x.time||''),when=time.includes('T')?new Date(time).toLocaleTimeString():time
+  meta.textContent=[when,x.run||run.value,x.case,x.role].filter(Boolean).join(' · ')
+  const text=pretty(x.content),body=document.createElement('pre');body.textContent=text
+  row.append(meta)
+  if(text.length>340){
+   const details=document.createElement('details'),summary=document.createElement('summary'),key=String(x.seq??[x.time,x.case,x.role,text.slice(0,60)].join('|'))
+   details.dataset.key=key;details.open=open.has(key);summary.textContent=text.slice(0,140)+'…';details.append(summary,body);row.append(details)
+  }else row.append(body)
+  frag.append(row)
+ }
+ box.append(frag);box.scrollTop=follow.checked?box.scrollHeight:prev
 }
 function draw(){
- box.replaceChildren()
- const cards=document.querySelector('#counts');cards.replaceChildren()
- for(const [title,total] of [['Events',events.length],['Model replies',events.filter(x=>x.role==='LLM output').length],['Actions',events.filter(x=>x.role==='Playwright').length],['API calls',events.filter(x=>x.role==='API').length],['Failed cases',events.filter(x=>x.role==='Result'&&x.content.startsWith('FAILED')).length]]){
-   const card=document.createElement('b');card.textContent=title+' · '+total;cards.append(card)
+ drawTimer=0
+ const q=field.value.trim().toLowerCase(),list=events.filter(x=>!q||JSON.stringify(x).toLowerCase().includes(q))
+ const cards=$('counts');cards.replaceChildren()
+ for(const [title,total] of [['Events',events.length],['Model replies',events.filter(x=>x.role==='LLM output').length],['Actions',events.filter(x=>x.role==='Playwright').length],['API calls',events.filter(x=>x.role==='API').length],['Failed cases',events.filter(x=>x.role==='Result'&&String(x.content).startsWith('FAILED')).length]]){
+  const card=document.createElement('b');card.textContent=title+' · '+total;cards.append(card)
  }
- const list=events.filter(x=>[true,/LLM|Vision|Review|model|Evidence tool/i.test(x.role),/Playwright|Function|API|Graph|Result|Discovery|Structure|Clock|Evidence|Network/i.test(x.role),x.role==='Replay'||x.replay,/error|fail|unavailable|429/i.test(x.role+' '+x.content)][mode]&&JSON.stringify(x).toLowerCase().includes(field.value.toLowerCase()))
- document.querySelector('#statusLine').textContent=list.length+' of '+events.length+' events · Local time · Image payloads omitted'
- for(const x of list.slice().reverse()){
-   const row=document.createElement('article'),meta=document.createElement('small'),body=document.createElement('pre')
-   if(/error|fail|429/i.test(x.role+' '+x.content))row.className='bad'
-   meta.textContent=[x.time.includes('T')?new Date(x.time).toLocaleString():x.time,x.run||run.value,x.case,x.role].filter(Boolean).join(' · ')
-   const content=pretty(x.content)
-   body.textContent=content;row.append(meta)
-   if(content.length>340){
-     const more=document.createElement('details'),title=document.createElement('summary')
-     title.textContent=content.slice(0,125)+'…';more.append(title,body);row.append(more)
-   }else row.append(body)
-   box.append(row)
- }
+ $('statusLine').textContent=list.length+' of '+events.length+' events · Local time · Image payloads omitted'
+ renderTerminal('entries','allCount',list)
+ if(mode==='split'||mode==='llm')renderTerminal('llmEntries','llmCount',list.filter(isModel))
+ if(mode==='split'||mode==='browser')renderTerminal('browserEntries','browserCount',list.filter(isBrowser))
+ if(mode==='replay'||mode==='errors')renderTerminal('focusedEntries','focusedCount',list.filter(mode==='replay'?x=>x.role==='Replay'||x.replay:isError))
 }
-
-const params=new URLSearchParams(location.search),state=document.querySelector('#connection'),pause=document.querySelector('#pause')
-if(params.has('embed'))document.querySelector('#home').hidden=true
-let paused=false,feed=[],source=new EventSource('/live-events')
-function show(){
- if(paused)return
- if(run.value==='studio'||!run.value)events=feed
+function queueDraw(){if(!drawTimer)drawTimer=setTimeout(draw,160)}
+function setMode(name){
+ mode=name;$('logPanes').dataset.layout=name
+ $('llmPane').hidden=!['split','llm'].includes(name);$('browserPane').hidden=!['split','browser'].includes(name)
+ $('focusedPane').hidden=!['replay','errors'].includes(name);$('focusedTitle').textContent=name==='replay'?'Replay activity':'Errors and warnings'
+ tabs.forEach(b=>{b.classList.toggle('active',b.dataset.logView===mode);b.setAttribute('aria-pressed',String(b.dataset.logView===mode))})
  draw()
 }
+tabs.forEach(t=>t.onclick=()=>setMode(t.dataset.logView))
+function queueLoad(){if(!loadTimer)loadTimer=setTimeout(()=>{loadTimer=0;loadEvents()},280)}
+async function loadEvents(){
+ if(paused)return
+ if(!run.value||run.value==='studio'){events=feed.slice();queueDraw();return}
+ if(loading){pending=true;return}
+ const id=++version,selected=run.value;loading=true
+ try{
+  const response=await fetch('/activity/'+encodeURIComponent(selected),{cache:'no-store'})
+  if(!response.ok)throw Error()
+  const data=await response.json()
+  if(id===version&&!paused&&run.value===selected){events=Array.isArray(data)?data:[];queueDraw()}
+ }catch{if(id===version)$('statusLine').textContent='Saved logs unavailable. Select another run or retry.'}
+ finally{loading=false;if(pending){pending=false;queueLoad()}}
+}
+let source=new EventSource('/live-events')
 source.onopen=()=>state.textContent='● Live'
 source.onerror=()=>state.textContent='Reconnecting…'
 source.onmessage=e=>{
- const batch=JSON.parse(e.data)
- if(batch[0]?.seq<=feed.at(-1)?.seq)feed=[]
- feed=feed.concat(batch).slice(-1500)
- for(const x of batch)if(x.run&&x.run!=='Studio'&&![...run.options].some(o=>o.value===x.run))run.add(new Option(x.run,x.run))
- if(run.value==='studio'||!run.value)show()
- else if(batch.some(x=>x.run===run.value))loadEvents()
+ try{
+  const batch=JSON.parse(e.data)
+  if(!Array.isArray(batch)||!batch.length)return
+  if(batch.at(-1)?.seq<feed.at(-1)?.seq)feed=[]
+  const merged=new Map(feed.map(x=>[x.seq,x]))
+  batch.forEach(x=>merged.set(x.seq,x))
+  feed=[...merged.values()].sort((a,b)=>a.seq-b.seq).slice(-1500)
+  for(const x of batch)if(x.run&&x.run!=='Studio'&&![...run.options].some(o=>o.value===x.run))run.add(new Option(x.run,x.run))
+  if(!paused&&(!run.value||run.value==='studio')){events=feed.slice();queueDraw()}
+  else if(!paused&&batch.some(x=>x.run===run.value))queueLoad()
+ }catch{state.textContent='Invalid log event'}
 }
-async function loadEvents(){
- const id=++version
- if(run.value==='studio'){show();return}
- const response=await fetch('/activity/'+run.value,{cache:'no-store'})
- if(!response.ok)return
- const data=await response.json()
- if(version===id&&!paused){events=data;draw()}
-}
-pause.onclick=()=>{paused=!paused;pause.textContent=paused?'Resume':'Pause';pause.setAttribute('aria-pressed',String(paused));if(!paused)loadEvents()}
-tabs.forEach((t,i)=>{t.setAttribute('aria-pressed',String(i===mode));t.onclick=()=>{mode=i;tabs.forEach(b=>{b.classList.toggle('active',b===t);b.setAttribute('aria-pressed',String(b===t))});draw()}})
-run.onchange=()=>{paused=false;pause.textContent='Pause';pause.setAttribute('aria-pressed','false');loadEvents()};field.oninput=draw
+pause.onclick=()=>{paused=!paused;version++;pause.textContent=paused?'Resume':'Pause';pause.setAttribute('aria-pressed',String(paused));if(!paused)loadEvents()}
+run.onchange=()=>{version++;paused=false;pause.textContent='Pause';pause.setAttribute('aria-pressed','false');events=[];draw();loadEvents()}
+field.oninput=queueDraw;follow.onchange=()=>{if(follow.checked)draw()}
 run.add(new Option('All live logs','studio'))
-fetch('/activity').then(r=>r.json()).then(list=>{
+fetch('/activity').then(r=>{if(!r.ok)throw Error();return r.json()}).then(list=>{
  for(const x of list)if(![...run.options].some(o=>o.value===x.id))run.add(new Option(x.title,x.id))
  if(list.some(x=>x.id===params.get('run')))run.value=params.get('run')
  loadEvents()
-})
-</script>
-</body></html>
+}).catch(()=>{$('statusLine').textContent='Saved session list unavailable. Live activity is still available.'})
+draw()
+</script></body></html>
