@@ -1,4 +1,4 @@
-/* AutoTest Studio | local, dependency-free design system.
+/* QA Automation | local, dependency-free design system.
    Use .primary, .secondary (default), .ghost, and .danger for action hierarchy. */
 :root {
   --at-bg: #f3f6fb;
@@ -134,8 +134,11 @@
   flex-wrap: wrap;
   isolation: isolate;
 }
-#studioHealthBar .studio-brand { display:flex; align-items:center; gap:10px; color:#fff; font-size:17px; letter-spacing:-.04em; text-decoration:none; }
-#studioHealthBar .brand-mark { display:grid; place-items:center; width:32px; height:32px; border-radius:9px; background:#147c72; color:white; font-size:20px; line-height:1; }
+#studioHealthBar .studio-brand { display:flex; flex:none; align-items:center; gap:11px; color:#fff; font-size:17px; font-weight:750; letter-spacing:-.035em; text-decoration:none; white-space:nowrap; border-radius:10px; }
+#studioHealthBar .brand-mark { display:block; flex:none; width:40px; height:40px; border-radius:10px; object-fit:contain; transition:transform .18s ease; }
+#studioHealthBar .studio-brand:hover .brand-mark { transform:translateY(-1px); }
+#studioHealthBar .studio-brand:active .brand-mark { transform:scale(.96); }
+@media(prefers-reduced-motion:reduce) { #studioHealthBar .brand-mark { transition:none; transform:none!important; } }
 #studioHealthBar .studio-links, #studioHealthBar .studio-status { display:flex; align-items:center; flex-wrap:wrap; gap:6px; min-width:0; }
 #studioHealthBar .studio-status { flex:1 1 260px; margin-left:auto; justify-content:flex-end; gap:8px; }
 #studioHealthBar .studio-links a { color:#d8e7f5; padding:8px 10px; border-radius:7px; text-decoration:none; }

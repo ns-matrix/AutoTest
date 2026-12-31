@@ -25,7 +25,7 @@ from manual import record_session, observation, PICKER
 from features import DISCOVER, THEME, RECORDER, plan, vision, css_color
 ROOT=Path(__file__).resolve().parent
 REPORTS=ROOT/'reports'; REPORTS.mkdir(exist_ok=True)
-app=FastAPI(); app.mount('/reports',StaticFiles(directory=REPORTS),name='reports')
+app=FastAPI(title="QA Automation", description="Website testing, browser automation and evidence reporting"); app.mount('/reports',StaticFiles(directory=REPORTS),name='reports')
 runs={}; jobs=set()
 class Step(BaseModel):
     title:str=""
@@ -571,10 +571,11 @@ def studio_styles():
     from fastapi.responses import FileResponse
     return FileResponse(ROOT/'studio_ui.css',media_type='text/css')
 
-@app.get('/favicon.ico')
+@app.get('/favicon.ico',include_in_schema=False)
+@app.get('/qa-logo.svg',include_in_schema=False)
 def favicon():
-    from fastapi.responses import Response
-    return Response('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#106b63"/><path d="M7 16l6 6L25 9" stroke="white" stroke-width="4" fill="none"/></svg>',media_type='image/svg+xml')
+    from fastapi.responses import FileResponse
+    return FileResponse(ROOT/'assets'/'logo.svg',media_type='image/svg+xml')
 
 @app.get('/dashboard',response_class=HTMLResponse)
 def dashboard_page():

@@ -1,0 +1,13 @@
+# Local Python and browser testing artifacts
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+reports/
+wheelhouse/
+*.log
+# Local configuration / credentials (never commit live secrets)
+.env
+.env.*
+!.env.example

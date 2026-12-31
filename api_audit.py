@@ -71,7 +71,7 @@ class Audit:
         counts=dict(Counter(x['result'] for x in rows))
         self.run['api_summary']=counts
         (d/'api_checks.json').write_text(json.dumps(dict(summary=counts,requests=rows),indent=2),encoding='utf8')
-        collection={'info':{'name':'AutoTest '+d.name,'schema':'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'},
+        collection={'info':{'name':'QA Automation '+d.name,'schema':'https://schema.getpostman.com/json/collection/v2.1.0/collection.json'},
                     'item':[],'variable':[]}
         seen=set()
         for x in rows:

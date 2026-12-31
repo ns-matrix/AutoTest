@@ -202,7 +202,7 @@ def render_analysis(run,d):
     refs=run['comparisons']
     stats=run['summary']
     parts=['''<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>AutoTest | Data analysis</title><style>
+    <title>QA Automation | Data analysis</title><style>
     body{max-width:1060px;margin:32px auto;padding:16px;background:#f2f6f8;color:#173249;font:15px/1.55 system-ui;overflow-wrap:anywhere}
     header,article{padding:24px;background:white;border-radius:14px;margin-bottom:18px}
     h1,h2{line-height:1.2}a{color:#09665e;font-weight:650}ins,del{display:block;padding:6px;text-decoration:none}

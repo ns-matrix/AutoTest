@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AutoTest · Node explorer</title>
+<title>QA Automation · Node explorer</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f0f5f7;color:#17334a;font:14px/1.5 system-ui}header{background:#102f43;color:white;padding:20px}h1,h2,h3{margin:4px 0 10px}h1{font-size:22px}nav{display:flex;gap:8px;flex-wrap:wrap;padding:12px}
 button,input{font:inherit;padding:8px 12px;border-radius:7px;border:1px solid #cfdee4;background:white;color:inherit}button{cursor:pointer}button:hover,.on{background:#096e65;color:white}
@@ -53,7 +53,7 @@ apply.onclick=()=>{
  if(embedded)parent.postMessage({kind:'caseSelection',ids},'*')
  else {
    const match=location.pathname.match(/^\/reports\/([a-f0-9]{12})\/graph.html$/)
-   if(!match)return alert('Open this report in AutoTest Studio to queue cases.')
+   if(!match)return alert('Open this report in QA Automation to queue cases.')
    sessionStorage.setItem('plan-'+match[1],JSON.stringify(ids))
    location.href='/?pick='+match[1]
  }

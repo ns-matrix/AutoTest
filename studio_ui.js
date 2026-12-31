@@ -6,7 +6,10 @@
  if(!document.querySelector('link[href="/studio-ui.css"]')){
   const style=document.createElement('link');style.rel='stylesheet';style.href='/studio-ui.css';document.head.append(style)
  }
- bar.innerHTML='<a class="studio-brand" href="/"><span class="brand-mark" aria-hidden="true">✓</span>AutoTest</a><div class="studio-links" role="navigation" aria-label="Studio navigation"><a href="/?tab=start">Start testing</a><a href="/dashboard">Reports</a><a href="/client">REST client</a><a href="/logs">Logs</a><a href="/?tab=settings">Settings</a></div><div class="studio-status"><span id="backendState" class="status-chip" role="status">Backend · checking</span><span id="llmState" class="status-chip" role="status"></span></div>'
+ bar.innerHTML='<a class="studio-brand" href="/"><img class="brand-mark" src="/qa-logo.svg" width="40" height="40" alt=""><span class="brand-name">QA Automation</span></a><div class="studio-links" role="navigation" aria-label="Studio navigation"><a href="/?tab=start">Start testing</a><a href="/dashboard">Reports</a><a href="/client">REST client</a><a href="/logs">Logs</a><a href="/?tab=settings">Settings</a></div><div class="studio-status"><span id="backendState" class="status-chip" role="status">Backend · checking</span><span id="llmState" class="status-chip" role="status"></span></div>'
+ if(!document.querySelector('link[rel="icon"]')){
+  const icon=document.createElement('link');icon.rel='icon';icon.type='image/svg+xml';icon.href='/qa-logo.svg';document.head.append(icon)
+ }
  const path=location.pathname, currentTab=new URLSearchParams(location.search).get('tab')
  for(const a of bar.querySelectorAll('.studio-links a')){
   const url=new URL(a.href),tab=url.searchParams.get('tab')

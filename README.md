@@ -1,6 +1,6 @@
-<p align="center"><img src="assets/logo.svg" width="112" alt="AutoTest logo"></p>
-<h1 align="center">AutoTest</h1>
-<p align="center"><strong>Playwright-powered QA automation and evidence reporting</strong></p>
+<p align="center"><img src="assets/logo.svg" width="112" alt="QA Automation logo"></p>
+<h1 align="center">QA Automation</h1>
+<p align="center"><strong>Website testing · Browser automation · API testing · Evidence and analytics</strong></p>
 <p align="center"><a href="https://github.com/ns-matrix/AutoTest">Source</a> · <a href="https://github.com/ns-matrix/AutoTest/issues">Issues</a> · <a href="https://github.com/ns-matrix/AutoTest/actions">Actions</a></p>
 
 **New** · [Offline setup, clock checks, logs and per-case replay](OFFLINE.md)
@@ -8,6 +8,8 @@
 **NSE India** · [Website QA profile and selector dictionary](skills/nse-website-qa/SKILL.md)
 
 ## Overview
+
+QA Automation is the new display name for AutoTest. The repository, environment variables, REST request headers, saved report paths and replay compatibility remain unchanged.
 
 Experimental local website testing workspace using Python, FastAPI and Playwright, with optional OpenAI-compatible model integration.
 
